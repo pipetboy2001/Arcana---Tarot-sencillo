@@ -586,10 +586,9 @@ function parseCardName(raw) {
 function CardLightbox({ entry, onClose }) {
   if (!entry) return null;
   const { card, name, reversed } = entry;
-  const keywords = reversed ? null : card?.keywords;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-h-[85vh] max-w-sm overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {name}
@@ -600,10 +599,10 @@ function CardLightbox({ entry, onClose }) {
           <img
             src={card.image}
             alt={name}
-            className={`w-full rounded-lg object-cover ${reversed ? "rotate-180" : ""}`}
+            className={`mx-auto max-h-[55vh] w-auto rounded-lg object-contain ${reversed ? "rotate-180" : ""}`}
           />
         )}
-        {keywords && <p className="text-sm text-muted-foreground">{keywords.join(" · ")}</p>}
+        {card?.keywords && <p className="text-sm text-muted-foreground">{card.keywords.join(" · ")}</p>}
       </DialogContent>
     </Dialog>
   );
