@@ -15,6 +15,7 @@ import { Badge } from "../components/ui/badge";
 import { Skeleton } from "../components/ui/skeleton";
 import { Checkbox } from "../components/ui/checkbox";
 import { SynthesisBlocks } from "../components/synthesis-blocks";
+import { LogoMark } from "../components/logo";
 import {
   Select,
   SelectContent,
@@ -55,7 +56,6 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import {
-  Sparkles,
   LogOut,
   ShieldUser,
   Link2,
@@ -86,8 +86,8 @@ export default function Home() {
     <div className="app">
       <div className="flex items-center justify-between mb-6">
         <h1 className="flex items-center gap-2 text-3xl font-semibold text-primary tracking-wide">
-          <Sparkles className="size-7" aria-hidden="true" />
-          Lectura de Tarot
+          <LogoMark className="size-7" />
+          Arcana
         </h1>
         <div className="flex items-center gap-3">
           {session?.user?.is_admin && (

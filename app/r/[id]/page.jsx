@@ -3,6 +3,7 @@ import cards from "../../../data/cards";
 import { splitSynthesis } from "../../../lib/synthesisDisplay";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
 import { SynthesisBlocks } from "../../../components/synthesis-blocks";
+import { LogoMark } from "../../../components/logo";
 import { Quote } from "lucide-react";
 
 // Cada lectura es distinta y depende de la DB en tiempo real: nunca se
@@ -37,7 +38,10 @@ export default async function SharedReadingPage({ params }) {
 
   return (
     <main className="app">
-      <h1 className="text-3xl font-semibold text-primary mb-2">✦ Lectura de Tarot</h1>
+      <h1 className="flex items-center gap-2 text-3xl font-semibold text-primary mb-2">
+        <LogoMark className="size-7" />
+        Arcana
+      </h1>
       <p className="mb-4">
         <strong>{reading.person}</strong>{" "}
         <span className="text-muted-foreground">
