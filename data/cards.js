@@ -25,38 +25,56 @@ const majors = [
 ];
 
 const suits = [
-  { name: "Bastos", theme: ["acción", "pasión", "energía creativa"] },
-  { name: "Copas", theme: ["emociones", "vínculos", "intuición"] },
-  { name: "Espadas", theme: ["pensamiento", "conflicto", "claridad mental"] },
-  { name: "Oros", theme: ["recursos", "trabajo", "seguridad material"] },
+  { name: "Bastos", slug: "wands", theme: ["acción", "pasión", "energía creativa"] },
+  { name: "Copas", slug: "cups", theme: ["emociones", "vínculos", "intuición"] },
+  { name: "Espadas", slug: "swords", theme: ["pensamiento", "conflicto", "claridad mental"] },
+  { name: "Oros", slug: "pentacles", theme: ["recursos", "trabajo", "seguridad material"] },
 ];
 
 const ranks = [
-  ["Ace", "el impulso inicial"],
-  ["Dos", "el primer equilibrio o decisión"],
-  ["Tres", "la primera expansión o colaboración"],
-  ["Cuatro", "la estabilidad o pausa"],
-  ["Cinco", "el conflicto o la pérdida"],
-  ["Seis", "la armonía recuperada"],
-  ["Siete", "la prueba o la estrategia"],
-  ["Ocho", "el movimiento rápido"],
-  ["Nueve", "la cercanía a la meta, con cansancio"],
-  ["Diez", "la culminación, para bien o saturación"],
-  ["Sota", "el aprendizaje y la curiosidad"],
-  ["Caballero", "la acción decidida"],
-  ["Reina", "el dominio sereno"],
-  ["Rey", "el dominio firme"],
+  ["Ace", "ace", "el impulso inicial"],
+  ["Dos", "two", "el primer equilibrio o decisión"],
+  ["Tres", "three", "la primera expansión o colaboración"],
+  ["Cuatro", "four", "la estabilidad o pausa"],
+  ["Cinco", "five", "el conflicto o la pérdida"],
+  ["Seis", "six", "la armonía recuperada"],
+  ["Siete", "seven", "la prueba o la estrategia"],
+  ["Ocho", "eight", "el movimiento rápido"],
+  ["Nueve", "nine", "la cercanía a la meta, con cansancio"],
+  ["Diez", "ten", "la culminación, para bien o saturación"],
+  ["Sota", "page", "el aprendizaje y la curiosidad"],
+  ["Caballero", "knight", "la acción decidida"],
+  ["Reina", "queen", "el dominio sereno"],
+  ["Rey", "king", "el dominio firme"],
 ];
 
+// Slugs de los 22 arcanos mayores en el mismo orden que `majors`, para armar
+// la URL de imagen (tarot.free aloja el arte en /static/cards/<slug>.webp).
+const majorSlugs = [
+  "the-fool", "the-magician", "the-high-priestess", "the-empress", "the-emperor",
+  "the-hierophant", "the-lovers", "the-chariot", "strength", "the-hermit",
+  "wheel-of-fortune", "justice", "the-hanged-man", "death", "temperance",
+  "the-devil", "the-tower", "the-star", "the-moon", "the-sun", "judgement", "the-world",
+];
+
+const IMAGE_BASE = "https://tarot.free/static/cards";
+
 let id = 0;
-const cards = majors.map(([name, keywords, meaning]) => ({ id: id++, name, keywords, meaning }));
+const cards = majors.map(([name, keywords, meaning], i) => ({
+  id: id++,
+  name,
+  keywords,
+  meaning,
+  image: `${IMAGE_BASE}/${majorSlugs[i]}.webp`,
+}));
 
 for (const suit of suits) {
-  for (const [rankName, rankMeaning] of ranks) {
+  for (const [rankName, rankSlug, rankMeaning] of ranks) {
     const name = `${rankName} de ${suit.name}`;
     const keywords = [...suit.theme];
     const meaning = `Combina la energía de ${suit.theme[0]} con ${rankMeaning}.`;
-    cards.push({ id: id++, name, keywords, meaning });
+    const image = `${IMAGE_BASE}/${rankSlug}-of-${suit.slug}.webp`;
+    cards.push({ id: id++, name, keywords, meaning, image });
   }
 }
 

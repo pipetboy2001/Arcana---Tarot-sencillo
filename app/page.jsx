@@ -24,6 +24,18 @@ import {
   DialogTitle,
   DialogFooter,
 } from "../components/ui/dialog";
+import {
+  Sparkles,
+  LogOut,
+  ShieldUser,
+  Link2,
+  Pencil,
+  Wand2,
+  Plus,
+  Minus,
+  Loader2,
+  Check,
+} from "lucide-react";
 
 const TABS = ["Nueva lectura", "Cargar anterior", "Tarot.Free (IA)", "Historial"];
 
@@ -38,16 +50,21 @@ export default function Home() {
   return (
     <div className="app">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-semibold text-primary tracking-wide">✦ Lectura de Tarot</h1>
+        <h1 className="flex items-center gap-2 text-3xl font-semibold text-primary tracking-wide">
+          <Sparkles className="size-7" aria-hidden="true" />
+          Lectura de Tarot
+        </h1>
         <div className="flex items-center gap-3">
           {session?.user?.is_admin && (
             <a href="/admin">
               <Button variant="ghost" size="sm" type="button">
+                <ShieldUser />
                 Admin
               </Button>
             </a>
           )}
           <Button variant="outline" size="sm" onClick={() => signOut({ callbackUrl: "/login" })}>
+            <LogOut />
             Salir
           </Button>
         </div>
@@ -119,18 +136,26 @@ function NuevaLectura() {
               className="w-24"
             />
           </div>
-          <Button onClick={tirar}>{reading ? "Nueva tirada" : "Tirar cartas"}</Button>
+          <Button onClick={tirar}>
+            <Wand2 />
+            {reading ? "Nueva tirada" : "Tirar cartas"}
+          </Button>
         </CardContent>
       </Card>
 
       {error && <p className="text-destructive">{error}</p>}
-      {saved && <p className="text-accent">✦ Guardado en el historial.</p>}
+      {saved && (
+        <p className="flex items-center gap-1 text-accent">
+          <Check className="size-4" /> Guardado en el historial.
+        </p>
+      )}
 
       {reading && (
         <>
           <div className="flex flex-wrap gap-4">
             {reading.cards.map((card) => (
-              <Card key={card.id} className="w-56">
+              <Card key={card.id} className="w-56 overflow-hidden pt-0">
+                <img src={card.image} alt={card.name} className="h-48 w-full object-cover" />
                 <CardHeader>
                   <CardTitle className="text-primary">{card.name}</CardTitle>
                 </CardHeader>
@@ -154,20 +179,65 @@ function NuevaLectura() {
   );
 }
 
+function CardSlotSelect({ index, value, onChange }) {
+  const chosen = cards.find((c) => String(c.id) === value);
+  return (
+    <div className="flex items-center gap-3">
+      {chosen ? (
+        <img src={chosen.image} alt={chosen.name} className="h-16 w-12 rounded object-cover border border-border" />
+      ) : (
+        <div className="h-16 w-12 rounded border border-dashed border-border" />
+      )}
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder={`Carta ${index + 1}`}>
+            {(v) => cards.find((c) => String(c.id) === v)?.name ?? `Carta ${index + 1}`}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {cards.map((c) => (
+            <SelectItem key={c.id} value={String(c.id)}>
+              {c.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function CargarAnterior() {
   const [person, setPerson] = useState("");
   const [question, setQuestion] = useState("");
   const [date, setDate] = useState("");
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [count, setCount] = useState(3);
+  const [selectedIds, setSelectedIds] = useState(Array(3).fill(""));
   const [result, setResult] = useState("");
   const [status, setStatus] = useState("");
 
-  const selectedCards = cards.filter((c) => selectedIds.includes(String(c.id)));
+  const selectedCards = selectedIds
+    .map((id) => cards.find((c) => String(c.id) === id))
+    .filter(Boolean);
 
-  function onSelectCards(e) {
-    const ids = Array.from(e.target.selectedOptions).map((o) => o.value);
-    setSelectedIds(ids);
-    const drawn = cards.filter((c) => ids.includes(String(c.id)));
+  function setCountAndResize(n) {
+    const clamped = Math.min(Math.max(1, n), 10);
+    setCount(clamped);
+    setSelectedIds((prev) => {
+      const next = prev.slice(0, clamped);
+      while (next.length < clamped) next.push("");
+      return next;
+    });
+  }
+
+  function setSlot(index, value) {
+    setSelectedIds((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+    const next = [...selectedIds];
+    next[index] = value;
+    const drawn = next.map((id) => cards.find((c) => String(c.id) === id)).filter(Boolean);
     if (drawn.length > 0) setResult(combineCards(drawn));
   }
 
@@ -190,7 +260,7 @@ function CargarAnterior() {
       setPerson("");
       setQuestion("");
       setDate("");
-      setSelectedIds([]);
+      setCountAndResize(3);
       setResult("");
     } catch {
       setStatus("No se pudo guardar.");
@@ -214,26 +284,33 @@ function CargarAnterior() {
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
           </div>
           <div className="field">
-            <Label>Cartas que salieron (ctrl/cmd-click para elegir varias)</Label>
-            <select
-              multiple
-              size={8}
-              value={selectedIds}
-              onChange={onSelectCards}
-              className="w-full rounded-md border border-input bg-input/30 p-2 text-sm"
-            >
-              {cards.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
+            <Label>Cantidad de cartas</Label>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
+                <Minus />
+              </Button>
+              <span className="w-6 text-center">{count}</span>
+              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
+                <Plus />
+              </Button>
+            </div>
+          </div>
+          <div className="field">
+            <Label>Cartas que salieron</Label>
+            <div className="flex flex-col gap-2">
+              {selectedIds.map((value, i) => (
+                <CardSlotSelect key={i} index={i} value={value} onChange={(v) => setSlot(i, v)} />
               ))}
-            </select>
+            </div>
           </div>
           <div className="field">
             <Label>Resultado</Label>
             <Textarea rows={4} value={result} onChange={(e) => setResult(e.target.value)} />
           </div>
-          <Button type="submit">Guardar lectura</Button>
+          <Button type="submit">
+            <Check />
+            Guardar lectura
+          </Button>
           {status && <p className="text-sm text-muted-foreground">{status}</p>}
         </form>
       </CardContent>
@@ -366,6 +443,7 @@ function LecturaIA() {
             </div>
           )}
           <Button onClick={tirar} disabled={loading || !spread}>
+            {loading ? <Loader2 className="animate-spin" /> : <Wand2 />}
             {loading ? "Consultando Tarot.Free..." : "Hacer tirada"}
           </Button>
           {error && <p className="text-destructive text-sm">{error}</p>}
@@ -377,7 +455,12 @@ function LecturaIA() {
         <>
           <div className="flex flex-wrap gap-4">
             {result.cards.map((slot) => (
-              <Card key={slot.position} className="w-56">
+              <Card key={slot.position} className="w-56 overflow-hidden pt-0">
+                <img
+                  src={`https://tarot.free${slot.card.image}`}
+                  alt={slot.card.name}
+                  className={`h-48 w-full object-cover ${slot.reversed ? "rotate-180" : ""}`}
+                />
                 <CardHeader>
                   <CardTitle className="text-primary text-base">{positionName(slot.position)}</CardTitle>
                 </CardHeader>
@@ -454,14 +537,32 @@ function Historial({ isAdmin }) {
               </Badge>
             </div>
             {r.question && <p className="text-sm text-muted-foreground mb-1">Pregunta: {r.question}</p>}
+            <div className="flex flex-wrap gap-2 mb-2">
+              {r.cards.map((name) => {
+                const known = cards.find((c) => name.startsWith(c.name));
+                return known ? (
+                  <img
+                    key={name}
+                    src={known.image}
+                    alt={name}
+                    title={name}
+                    className={`h-20 w-14 rounded object-cover border border-border ${
+                      name.includes("invertida") ? "rotate-180" : ""
+                    }`}
+                  />
+                ) : null;
+              })}
+            </div>
             <p className="text-sm mb-1">Cartas: {r.cards.join(", ")}</p>
             <p className="mb-3">{r.synthesis}</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => copyLink(r.id)}>
+                <Link2 />
                 {copiedId === r.id ? "¡Copiado!" : "Copiar link para compartir"}
               </Button>
               {isAdmin && (
                 <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>
+                  <Pencil />
                   Editar
                 </Button>
               )}
@@ -562,7 +663,10 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit">Guardar cambios</Button>
+            <Button type="submit">
+              <Check />
+              Guardar cambios
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -41,7 +41,8 @@ export default async function SharedReadingPage({ params }) {
 
       <div className="flex flex-wrap gap-4 my-6">
         {cardDetails.map((card) => (
-          <Card key={card.name} className="w-56">
+          <Card key={card.name} className="w-56 overflow-hidden pt-0">
+            {card.image && <img src={card.image} alt={card.name} className="h-48 w-full object-cover" />}
             <CardHeader>
               <CardTitle className="text-primary">{card.name}</CardTitle>
             </CardHeader>
