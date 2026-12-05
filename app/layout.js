@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Arcana",
-  description: "Tarot sencillo, con historial de lecturas.",
+  title: "Tarot Backup",
+  description: "Un lugar para registrar las tiradas de tarot que ya hiciste.",
 };
 
 export default function RootLayout({ children }) {

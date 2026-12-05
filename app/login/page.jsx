@@ -48,9 +48,9 @@ function LoginForm() {
         <CardHeader className="text-center">
           <CardTitle className="flex items-center justify-center gap-2 text-2xl text-primary">
             <LogoMark className="size-6" />
-            Arcana
+            Tarot Backup
           </CardTitle>
-          <p className="text-sm text-muted-foreground">Tarot sencillo</p>
+          <p className="text-sm text-muted-foreground">Registra tus lecturas de tarot</p>
         </CardHeader>
         <CardContent>
           {sent ? (

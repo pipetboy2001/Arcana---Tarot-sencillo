@@ -40,7 +40,7 @@ export default async function SharedReadingPage({ params }) {
     <main className="app">
       <h1 className="flex items-center gap-2 text-3xl font-semibold text-primary mb-2">
         <LogoMark className="size-7" />
-        Arcana
+        Tarot Backup
       </h1>
       <p className="mb-4">
         <strong>{reading.person}</strong>{" "}

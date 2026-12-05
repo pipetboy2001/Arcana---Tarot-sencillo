@@ -87,7 +87,7 @@ export default function Home() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="flex items-center gap-2 text-3xl font-semibold text-primary tracking-wide">
           <LogoMark className="size-7" />
-          Arcana
+          Tarot Backup
         </h1>
         <div className="flex items-center gap-3">
           {session?.user?.is_admin && (

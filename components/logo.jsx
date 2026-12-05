@@ -1,4 +1,4 @@
-// Marca de Arcana: luna creciente + estrella, dibujada a mano (currentColor)
+// Marca de Tarot Backup: luna creciente + estrella, dibujada a mano (currentColor)
 // para reemplazar los glifos ✦/✨ usados antes como "logo" improvisado.
 export function LogoMark({ className }) {
   return (
