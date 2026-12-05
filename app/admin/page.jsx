@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 
 export default function AdminPage() {
   const { data: session, status } = useSession();
@@ -16,12 +19,14 @@ export default function AdminPage() {
     }
   }, [session]);
 
-  if (status === "loading") return <p>Cargando...</p>;
+  if (status === "loading") return <p className="app text-muted-foreground">Cargando...</p>;
   if (!session?.user?.is_admin) {
     return (
       <main className="app">
         <p>No tienes acceso a esta página.</p>
-        <a href="/">Volver</a>
+        <a href="/" className="text-primary underline">
+          Volver
+        </a>
       </main>
     );
   }
@@ -44,28 +49,40 @@ export default function AdminPage() {
 
   return (
     <main className="app">
-      <h1>Correos permitidos</h1>
-      <a href="/">Volver a la app</a>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-semibold text-primary">Correos permitidos</h1>
+        <a href="/">
+          <Button variant="outline" size="sm" type="button">
+            Volver a la app
+          </Button>
+        </a>
+      </div>
 
-      <form onSubmit={addEmail} className="controls">
-        <input
-          type="email"
-          required
-          placeholder="nuevo@correo.com"
-          value={newEmail}
-          onChange={(e) => setNewEmail(e.target.value)}
-        />
-        <button type="submit" className="primary-button">
-          Agregar
-        </button>
-      </form>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-
-      <ul>
-        {emails.map((e) => (
-          <li key={e.email}>{e.email}</li>
-        ))}
-      </ul>
+      <Card className="max-w-md">
+        <CardHeader>
+          <CardTitle>Agregar correo</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={addEmail} className="flex gap-2 mb-4">
+            <Input
+              type="email"
+              required
+              placeholder="nuevo@correo.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+            />
+            <Button type="submit">Agregar</Button>
+          </form>
+          {error && <p className="text-destructive text-sm mb-2">{error}</p>}
+          <ul className="space-y-1">
+            {emails.map((e) => (
+              <li key={e.email} className="text-sm text-muted-foreground">
+                {e.email}
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
     </main>
   );
 }

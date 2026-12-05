@@ -3,7 +3,20 @@ import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { drawCards, combineCards, runSelfChecks } from "../lib/reading";
 import cards from "../data/cards";
-import { saveReading, fetchReadings } from "../lib/historyStore";
+import { saveReading, fetchReadings, updateReading } from "../lib/historyStore";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Textarea } from "../components/ui/textarea";
+import { Label } from "../components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Badge } from "../components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "../components/ui/dialog";
 
 const TABS = ["Nueva lectura", "Cargar anterior", "Historial"];
 
@@ -17,29 +30,33 @@ export default function Home() {
 
   return (
     <div className="app">
-      <div className="topbar">
-        <h1>Lectura de Tarot</h1>
-        <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-3xl font-semibold text-primary tracking-wide">✦ Lectura de Tarot</h1>
+        <div className="flex items-center gap-3">
           {session?.user?.is_admin && (
-            <a href="/admin" style={{ marginRight: "1rem" }}>
-              Admin
+            <a href="/admin">
+              <Button variant="ghost" size="sm" type="button">
+                Admin
+              </Button>
             </a>
           )}
-          <button onClick={() => signOut({ callbackUrl: "/login" })}>Salir</button>
+          <Button variant="outline" size="sm" onClick={() => signOut({ callbackUrl: "/login" })}>
+            Salir
+          </Button>
         </div>
       </div>
 
-      <div className="tabs">
+      <div className="flex gap-2 mb-6">
         {TABS.map((t) => (
-          <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
+          <Button key={t} variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>
             {t}
-          </button>
+          </Button>
         ))}
       </div>
 
       {tab === "Nueva lectura" && <NuevaLectura />}
       {tab === "Cargar anterior" && <CargarAnterior />}
-      {tab === "Historial" && <Historial />}
+      {tab === "Historial" && <Historial isAdmin={!!session?.user?.is_admin} />}
     </div>
   );
 }
@@ -72,40 +89,57 @@ function NuevaLectura() {
   }
 
   return (
-    <div>
-      <div className="controls">
-        <label className="field">
-          Persona
-          <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
-        </label>
-        <label className="field">
-          Pregunta
-          <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="¿Qué quieres saber?" />
-        </label>
-        <label className="field">
-          Cantidad de cartas
-          <input type="number" min={1} max={10} value={count} onChange={(e) => setCount(Number(e.target.value))} />
-        </label>
-        <button onClick={tirar}>{reading ? "Nueva tirada" : "Tirar cartas"}</button>
-      </div>
+    <div className="space-y-6">
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-4 pt-6">
+          <div className="field">
+            <Label>Persona</Label>
+            <Input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
+          </div>
+          <div className="field">
+            <Label>Pregunta</Label>
+            <Input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="¿Qué quieres saber?" />
+          </div>
+          <div className="field">
+            <Label>Cantidad de cartas</Label>
+            <Input
+              type="number"
+              min={1}
+              max={10}
+              value={count}
+              onChange={(e) => setCount(Number(e.target.value))}
+              className="w-24"
+            />
+          </div>
+          <Button onClick={tirar}>{reading ? "Nueva tirada" : "Tirar cartas"}</Button>
+        </CardContent>
+      </Card>
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      {saved && <p style={{ color: "green" }}>Guardado en el historial.</p>}
+      {error && <p className="text-destructive">{error}</p>}
+      {saved && <p className="text-accent">✦ Guardado en el historial.</p>}
 
       {reading && (
         <>
-          <div className="cards">
+          <div className="flex flex-wrap gap-4">
             {reading.cards.map((card) => (
-              <div className="card" key={card.id}>
-                <h3>{card.name}</h3>
-                <p>{card.meaning}</p>
-              </div>
+              <Card key={card.id} className="w-56">
+                <CardHeader>
+                  <CardTitle className="text-primary">{card.name}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">{card.meaning}</p>
+                </CardContent>
+              </Card>
             ))}
           </div>
-          <div className="synthesis">
-            <h2>Cómo se combinan</h2>
-            <p>{reading.synthesis}</p>
-          </div>
+          <Card className="border-l-4 border-l-accent">
+            <CardHeader>
+              <CardTitle>Cómo se combinan</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>{reading.synthesis}</p>
+            </CardContent>
+          </Card>
         </>
       )}
     </div>
@@ -142,6 +176,7 @@ function CargarAnterior() {
         question,
         cards: selectedCards.map((c) => c.name),
         synthesis: result || combineCards(selectedCards),
+        reading_date: date || null,
       });
       setStatus("Lectura guardada.");
       setPerson("");
@@ -155,44 +190,54 @@ function CargarAnterior() {
   }
 
   return (
-    <form onSubmit={guardar} style={{ display: "flex", flexDirection: "column", gap: "1rem", maxWidth: 500 }}>
-      <label className="field">
-        Persona
-        <input value={person} onChange={(e) => setPerson(e.target.value)} />
-      </label>
-      <label className="field">
-        Pregunta
-        <input value={question} onChange={(e) => setQuestion(e.target.value)} />
-      </label>
-      <label className="field">
-        Fecha
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className="field">
-        Cartas que salieron (ctrl/cmd-click para elegir varias)
-        <select multiple size={8} value={selectedIds} onChange={onSelectCards}>
-          {cards.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Resultado
-        <textarea rows={4} value={result} onChange={(e) => setResult(e.target.value)} />
-      </label>
-      <button type="submit" className="primary-button">
-        Guardar lectura
-      </button>
-      {status && <p>{status}</p>}
-    </form>
+    <Card className="max-w-xl">
+      <CardContent className="pt-6">
+        <form onSubmit={guardar} className="flex flex-col gap-4">
+          <div className="field">
+            <Label>Persona</Label>
+            <Input value={person} onChange={(e) => setPerson(e.target.value)} />
+          </div>
+          <div className="field">
+            <Label>Pregunta</Label>
+            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+          </div>
+          <div className="field">
+            <Label>Fecha de la lectura (opcional, si la sabes)</Label>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
+          </div>
+          <div className="field">
+            <Label>Cartas que salieron (ctrl/cmd-click para elegir varias)</Label>
+            <select
+              multiple
+              size={8}
+              value={selectedIds}
+              onChange={onSelectCards}
+              className="w-full rounded-md border border-input bg-input/30 p-2 text-sm"
+            >
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <Label>Resultado</Label>
+            <Textarea rows={4} value={result} onChange={(e) => setResult(e.target.value)} />
+          </div>
+          <Button type="submit">Guardar lectura</Button>
+          {status && <p className="text-sm text-muted-foreground">{status}</p>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
-function Historial() {
+function Historial({ isAdmin }) {
   const [readings, setReadings] = useState(null);
   const [error, setError] = useState("");
+  const [copiedId, setCopiedId] = useState("");
+  const [editing, setEditing] = useState(null);
 
   useEffect(() => {
     fetchReadings()
@@ -200,21 +245,148 @@ function Historial() {
       .catch(() => setError("No se pudo cargar el historial."));
   }, []);
 
-  if (error) return <p style={{ color: "crimson" }}>{error}</p>;
-  if (!readings) return <p>Cargando...</p>;
-  if (readings.length === 0) return <p>Todavía no hay lecturas guardadas.</p>;
+  function copyLink(id) {
+    const url = `${window.location.origin}/r/${id}`;
+    navigator.clipboard.writeText(url);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(""), 2000);
+  }
+
+  function onSaved(updated) {
+    setReadings((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    setEditing(null);
+  }
+
+  if (error) return <p className="text-destructive">{error}</p>;
+  if (!readings) return <p className="text-muted-foreground">Cargando...</p>;
+  if (readings.length === 0) return <p className="text-muted-foreground">Todavía no hay lecturas guardadas.</p>;
 
   return (
-    <div>
+    <div className="space-y-4">
       {readings.map((r) => (
-        <div className="history-item" key={r.id}>
-          <strong>{r.person}</strong>{" "}
-          <span style={{ color: "#777" }}>{new Date(r.created_at).toLocaleString()}</span>
-          {r.question && <p>Pregunta: {r.question}</p>}
-          <p>Cartas: {r.cards.join(", ")}</p>
-          <p>{r.synthesis}</p>
-        </div>
+        <Card key={r.id}>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-2 mb-2">
+              <strong>{r.person}</strong>
+              <Badge variant="secondary">
+                {r.reading_date
+                  ? new Date(r.reading_date).toLocaleDateString()
+                  : new Date(r.created_at).toLocaleDateString()}
+              </Badge>
+            </div>
+            {r.question && <p className="text-sm text-muted-foreground mb-1">Pregunta: {r.question}</p>}
+            <p className="text-sm mb-1">Cartas: {r.cards.join(", ")}</p>
+            <p className="mb-3">{r.synthesis}</p>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => copyLink(r.id)}>
+                {copiedId === r.id ? "¡Copiado!" : "Copiar link para compartir"}
+              </Button>
+              {isAdmin && (
+                <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>
+                  Editar
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       ))}
+
+      {editing && (
+        <EditReadingDialog reading={editing} onClose={() => setEditing(null)} onSaved={onSaved} />
+      )}
     </div>
+  );
+}
+
+function EditReadingDialog({ reading, onClose, onSaved }) {
+  const [person, setPerson] = useState(reading.person);
+  const [question, setQuestion] = useState(reading.question || "");
+  const [date, setDate] = useState(
+    reading.reading_date ? new Date(reading.reading_date).toISOString().slice(0, 10) : ""
+  );
+  const [selectedIds, setSelectedIds] = useState(
+    reading.cards
+      .map((name) => cards.find((c) => c.name === name)?.id)
+      .filter((id) => id !== undefined)
+      .map(String)
+  );
+  const [synthesis, setSynthesis] = useState(reading.synthesis);
+  const [error, setError] = useState("");
+
+  function onSelectCards(e) {
+    setSelectedIds(Array.from(e.target.selectedOptions).map((o) => o.value));
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setError("");
+    const selectedCards = cards.filter((c) => selectedIds.includes(String(c.id)));
+    if (selectedCards.length === 0) {
+      setError("Elige al menos una carta.");
+      return;
+    }
+    try {
+      const updated = await updateReading(reading.id, {
+        person: person || "Sin nombre",
+        question,
+        cards: selectedCards.map((c) => c.name),
+        synthesis,
+        reading_date: date || null,
+      });
+      onSaved(updated);
+    } catch {
+      setError("No se pudo guardar el cambio.");
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Editar lectura</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <div className="field">
+            <Label>Persona</Label>
+            <Input value={person} onChange={(e) => setPerson(e.target.value)} />
+          </div>
+          <div className="field">
+            <Label>Pregunta</Label>
+            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+          </div>
+          <div className="field">
+            <Label>Fecha</Label>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
+          </div>
+          <div className="field">
+            <Label>Cartas</Label>
+            <select
+              multiple
+              size={8}
+              value={selectedIds}
+              onChange={onSelectCards}
+              className="w-full rounded-md border border-input bg-input/30 p-2 text-sm"
+            >
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <Label>Resultado</Label>
+            <Textarea rows={4} value={synthesis} onChange={(e) => setSynthesis(e.target.value)} />
+          </div>
+          {error && <p className="text-destructive text-sm">{error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit">Guardar cambios</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

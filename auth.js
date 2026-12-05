@@ -33,7 +33,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.is_admin = user.is_admin;
+        const { rows } = await pool.query("SELECT is_admin FROM users WHERE id = $1", [user.id]);
+        token.is_admin = rows[0]?.is_admin ?? false;
       }
       return token;
     },

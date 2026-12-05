@@ -62,3 +62,7 @@ CREATE TABLE IF NOT EXISTS readings
   created_by UUID REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Fecha en que ocurrió la lectura (distinta de created_at); opcional porque
+-- no siempre se sabe para lecturas antiguas cargadas a mano.
+ALTER TABLE readings ADD COLUMN IF NOT EXISTS reading_date DATE;
