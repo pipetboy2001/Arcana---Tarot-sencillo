@@ -46,54 +46,63 @@ export default async function SharedReadingPage({ params }) {
       {reading.question && (
         <blockquote className="flex items-start gap-2 border-l-2 border-primary/50 pl-3 mb-6 text-lg italic">
           <Quote className="size-4 shrink-0 mt-1.5 text-primary/60" aria-hidden="true" />
-          {reading.question}
+          <span className="first-letter:uppercase">{reading.question}</span>
         </blockquote>
       )}
 
-      <div className="flex flex-wrap gap-4 my-6">
-        {cardDetails.map((card, i) => (
-          <Card key={card.name} className="w-56 overflow-hidden pt-0">
-            {card.image && (
-              <img
-                src={card.image}
-                alt={card.name}
-                className={`h-48 w-full object-cover ${card.reversed ? "rotate-180" : ""}`}
-              />
-            )}
-            <CardHeader>
-              <p className="text-xs text-muted-foreground">#{i + 1}</p>
-              <CardTitle className="text-primary">
-                {card.name}
-                {card.reversed && <span className="ml-2 text-sm font-normal text-muted-foreground">(invertida)</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">{card.meaning}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <div>
+        <div className="flex flex-wrap gap-4 my-6">
+          {cardDetails.map((card, i) => (
+            <Card key={card.name} className="w-56 overflow-hidden pt-0">
+              {card.image && (
+                <img
+                  src={card.image}
+                  alt={card.name}
+                  className={`h-48 w-full object-cover ${card.reversed ? "rotate-180" : ""}`}
+                />
+              )}
+              <CardHeader>
+                <p className="text-xs text-muted-foreground">#{i + 1}</p>
+                <CardTitle className="text-primary">
+                  {card.name}
+                  {card.reversed && (
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">(invertida)</span>
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">{card.meaning}</p>
+                {card.reversed && (
+                  <p className="text-xs italic text-muted-foreground mt-1">
+                    Invertida: estas cualidades pueden sentirse bloqueadas, retrasadas o en exceso.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
 
-      <div className="max-w-3xl space-y-3">
-        {breakdown.length > 0 && (
-          <div className="space-y-1">
-            {breakdown.map((line, i) => (
-              <p key={i} className="text-sm text-muted-foreground">
-                {line}
-              </p>
-            ))}
-          </div>
-        )}
-        {summary && (
-          <Card className="border-l-4 border-l-accent">
-            <CardHeader>
-              <CardTitle>Interpretación</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p>{summary}</p>
-            </CardContent>
-          </Card>
-        )}
+        <div className="space-y-3">
+          {breakdown.length > 0 && (
+            <div className="space-y-1">
+              {breakdown.map((line, i) => (
+                <p key={i} className="text-sm text-muted-foreground whitespace-pre-line">
+                  {line}
+                </p>
+              ))}
+            </div>
+          )}
+          {summary && (
+            <Card className="border-l-4 border-l-accent">
+              <CardHeader>
+                <CardTitle>Interpretación</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="whitespace-pre-line">{summary}</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </main>
   );

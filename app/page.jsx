@@ -602,7 +602,12 @@ function CardLightbox({ entry, onClose }) {
             className={`mx-auto max-h-[55vh] w-auto rounded-lg object-contain ${reversed ? "rotate-180" : ""}`}
           />
         )}
-        {card?.keywords && <p className="text-sm text-muted-foreground">{card.keywords.join(" · ")}</p>}
+        {card?.keywords && (
+          <p className="text-sm text-muted-foreground">
+            {reversed && <span className="italic">Invertida — bloqueo o exceso de: </span>}
+            {card.keywords.join(" · ")}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -614,6 +619,7 @@ function Historial({ isAdmin, onReuse }) {
   const [editing, setEditing] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [personFilter, setPersonFilter] = useState("");
 
   useEffect(() => {
     fetchReadings()
@@ -648,9 +654,22 @@ function Historial({ isAdmin, onReuse }) {
   if (!readings) return <p className="text-muted-foreground">Cargando...</p>;
   if (readings.length === 0) return <p className="text-muted-foreground">Todavía no hay lecturas guardadas.</p>;
 
+  const filtered = personFilter
+    ? readings.filter((r) => r.person.toLowerCase().includes(personFilter.toLowerCase()))
+    : readings;
+
   return (
     <div className="space-y-4">
-      {readings.map((r) => {
+      <Input
+        value={personFilter}
+        onChange={(e) => setPersonFilter(e.target.value)}
+        placeholder="Filtrar por persona..."
+        className="max-w-xs"
+      />
+      {filtered.length === 0 && (
+        <p className="text-muted-foreground">Ninguna lectura coincide con "{personFilter}".</p>
+      )}
+      {filtered.map((r) => {
         const { breakdown, summary } = splitSynthesis(r.synthesis);
         const displayDate = r.reading_date
           ? new Date(r.reading_date).toLocaleDateString()
@@ -690,7 +709,7 @@ function Historial({ isAdmin, onReuse }) {
               {r.question && (
                 <blockquote className="flex items-start gap-2 border-l-2 border-primary/50 pl-3 mb-4 text-lg italic">
                   <Quote className="size-4 shrink-0 mt-1.5 text-primary/60" aria-hidden="true" />
-                  {r.question}
+                  <span className="first-letter:uppercase">{r.question}</span>
                 </blockquote>
               )}
 
@@ -726,11 +745,11 @@ function Historial({ isAdmin, onReuse }) {
                 })}
               </div>
 
-              <div className="max-w-3xl space-y-3">
+              <div className="space-y-3">
                 {breakdown.length > 0 && (
                   <div className="space-y-1">
                     {breakdown.map((line, i) => (
-                      <p key={i} className="text-sm text-muted-foreground">
+                      <p key={i} className="text-sm text-muted-foreground whitespace-pre-line">
                         {line}
                       </p>
                     ))}
@@ -738,7 +757,7 @@ function Historial({ isAdmin, onReuse }) {
                 )}
                 {summary && (
                   <div className="border-l-4 border-l-accent bg-muted/30 rounded-r-md p-3">
-                    <p>{summary}</p>
+                    <p className="whitespace-pre-line">{summary}</p>
                   </div>
                 )}
               </div>
