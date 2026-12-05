@@ -13,9 +13,21 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Actualizar si el deploy pasa a un dominio propio.
+const SITE_URL = "https://tarotbackup.vercel.app";
+
 export const metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Tarot Backup",
   description: "Un lugar para registrar las tiradas de tarot que ya hiciste.",
+  openGraph: {
+    title: "Tarot Backup",
+    description: "Un lugar para registrar las tiradas de tarot que ya hiciste.",
+  },
+};
+
+export const viewport = {
+  themeColor: "#140b26",
 };
 
 export default function RootLayout({ children }) {
