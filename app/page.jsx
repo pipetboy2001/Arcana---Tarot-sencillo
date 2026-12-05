@@ -188,48 +188,66 @@ const CARD_CATEGORIES = [
   { label: "Oros", filter: (c) => c.name.endsWith(" de Oros") },
 ];
 
-function CardSlotSelect({ index, value, onChange }) {
+function CardSlotSelect({ index, value, reversed, onChange, onReversedChange }) {
   const [category, setCategory] = useState("Todas");
   const chosen = cards.find((c) => String(c.id) === value);
   const options = cards.filter(CARD_CATEGORIES.find((c) => c.label === category).filter);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 rounded-lg border border-border/60 p-2">
       {chosen ? (
-        <img src={chosen.image} alt={chosen.name} className="h-16 w-12 rounded object-cover border border-border" />
+        <img
+          src={chosen.image}
+          alt={chosen.name}
+          className={`h-16 w-12 shrink-0 rounded object-cover border border-border ${reversed ? "rotate-180" : ""}`}
+        />
       ) : (
-        <div className="h-16 w-12 rounded border border-dashed border-border" />
+        <div className="h-16 w-12 shrink-0 rounded border border-dashed border-border" />
       )}
-      <div className="flex-1 flex flex-col gap-1.5">
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-full" size="sm">
-            <SelectValue>{(v) => v}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {CARD_CATEGORIES.map((c) => (
-              <SelectItem key={c.label} value={c.label}>
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder={`Carta ${index + 1}`}>
-              {(v) => cards.find((c) => String(c.id) === v)?.name ?? `Carta ${index + 1}`}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        <div className="flex gap-1.5">
+          <Select value={category} onValueChange={setCategory}>
+            <SelectTrigger className="w-28 shrink-0" size="sm">
+              <SelectValue>{(v) => v}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {CARD_CATEGORIES.map((c) => (
+                <SelectItem key={c.label} value={c.label}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={value} onValueChange={onChange}>
+            <SelectTrigger className="flex-1 min-w-0">
+              <SelectValue placeholder={`Carta ${index + 1}`}>
+                {(v) => cards.find((c) => String(c.id) === v)?.name ?? `Carta ${index + 1}`}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((c) => (
+                <SelectItem key={c.id} value={String(c.id)}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <input type="checkbox" checked={reversed} onChange={(e) => onReversedChange(e.target.checked)} />
+          Invertida
+        </label>
       </div>
     </div>
   );
+}
+
+function emptySlots(n) {
+  return Array.from({ length: n }, () => ({ id: "", reversed: false }));
+}
+
+function cardLabel({ card, reversed }) {
+  return `${card.name}${reversed ? " (invertida)" : ""}`;
 }
 
 function CargarAnterior() {
@@ -237,33 +255,28 @@ function CargarAnterior() {
   const [question, setQuestion] = useState("");
   const [date, setDate] = useState("");
   const [count, setCount] = useState(3);
-  const [selectedIds, setSelectedIds] = useState(Array(3).fill(""));
+  const [slots, setSlots] = useState(() => emptySlots(3));
   const [result, setResult] = useState("");
   const [status, setStatus] = useState("");
 
-  const selectedCards = selectedIds
-    .map((id) => cards.find((c) => String(c.id) === id))
-    .filter(Boolean);
+  const selectedCards = slots
+    .map((s) => ({ card: cards.find((c) => String(c.id) === s.id), reversed: s.reversed }))
+    .filter((s) => s.card);
 
   function setCountAndResize(n) {
     const clamped = Math.min(Math.max(1, n), 10);
     setCount(clamped);
-    setSelectedIds((prev) => {
+    setSlots((prev) => {
       const next = prev.slice(0, clamped);
-      while (next.length < clamped) next.push("");
+      while (next.length < clamped) next.push({ id: "", reversed: false });
       return next;
     });
   }
 
-  function setSlot(index, value) {
-    setSelectedIds((prev) => {
-      const next = [...prev];
-      next[index] = value;
-      return next;
-    });
-    const next = [...selectedIds];
-    next[index] = value;
-    const drawn = next.map((id) => cards.find((c) => String(c.id) === id)).filter(Boolean);
+  function updateSlot(index, patch) {
+    const next = slots.map((s, i) => (i === index ? { ...s, ...patch } : s));
+    setSlots(next);
+    const drawn = next.map((s) => cards.find((c) => String(c.id) === s.id)).filter(Boolean);
     if (drawn.length > 0) setResult(combineCards(drawn));
   }
 
@@ -278,15 +291,16 @@ function CargarAnterior() {
       await saveReading({
         person: person || "Sin nombre",
         question,
-        cards: selectedCards.map((c) => c.name),
-        synthesis: result || combineCards(selectedCards),
+        cards: selectedCards.map(cardLabel),
+        synthesis: result || combineCards(selectedCards.map((s) => s.card)),
         reading_date: date || null,
       });
       setStatus("Lectura guardada.");
       setPerson("");
       setQuestion("");
       setDate("");
-      setCountAndResize(3);
+      setCount(3);
+      setSlots(emptySlots(3));
       setResult("");
     } catch {
       setStatus("No se pudo guardar.");
@@ -294,38 +308,47 @@ function CargarAnterior() {
   }
 
   return (
-    <Card className="max-w-xl">
+    <Card className="max-w-3xl">
       <CardContent className="pt-6">
         <form onSubmit={guardar} className="flex flex-col gap-4">
-          <div className="field">
-            <Label>Persona</Label>
-            <Input value={person} onChange={(e) => setPerson(e.target.value)} />
-          </div>
-          <div className="field">
-            <Label>Pregunta</Label>
-            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
-          </div>
-          <div className="field">
-            <Label>Fecha de la lectura (opcional, si la sabes)</Label>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
-          </div>
-          <div className="field">
-            <Label>Cantidad de cartas</Label>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
-                <Minus />
-              </Button>
-              <span className="w-6 text-center">{count}</span>
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
-                <Plus />
-              </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="field">
+              <Label>Persona</Label>
+              <Input value={person} onChange={(e) => setPerson(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Pregunta</Label>
+              <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Fecha de la lectura (opcional, si la sabes)</Label>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Cantidad de cartas</Label>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
+                  <Minus />
+                </Button>
+                <span className="w-6 text-center">{count}</span>
+                <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
+                  <Plus />
+                </Button>
+              </div>
             </div>
           </div>
           <div className="field">
             <Label>Cartas que salieron</Label>
-            <div className="flex flex-col gap-2">
-              {selectedIds.map((value, i) => (
-                <CardSlotSelect key={i} index={i} value={value} onChange={(v) => setSlot(i, v)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {slots.map((slot, i) => (
+                <CardSlotSelect
+                  key={i}
+                  index={i}
+                  value={slot.id}
+                  reversed={slot.reversed}
+                  onChange={(v) => updateSlot(i, { id: v })}
+                  onReversedChange={(r) => updateSlot(i, { reversed: r })}
+                />
               ))}
             </div>
           </div>
@@ -610,14 +633,18 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
   const [date, setDate] = useState(
     reading.reading_date ? new Date(reading.reading_date).toISOString().slice(0, 10) : ""
   );
-  const initialIds = reading.cards
-    .map((name) => cards.find((c) => c.name === name)?.id)
-    .filter((id) => id !== undefined)
-    .map(String);
-  const [count, setCount] = useState(Math.max(1, initialIds.length));
-  const [selectedIds, setSelectedIds] = useState(() => {
-    const next = [...initialIds];
-    while (next.length < count) next.push("");
+  const initialSlots = reading.cards
+    .map((raw) => {
+      const reversed = raw.endsWith(" (invertida)");
+      const name = reversed ? raw.slice(0, -" (invertida)".length) : raw;
+      const card = cards.find((c) => c.name === name);
+      return card ? { id: String(card.id), reversed } : null;
+    })
+    .filter(Boolean);
+  const [count, setCount] = useState(Math.max(1, initialSlots.length));
+  const [slots, setSlots] = useState(() => {
+    const next = [...initialSlots];
+    while (next.length < count) next.push({ id: "", reversed: false });
     return next;
   });
   const [synthesis, setSynthesis] = useState(reading.synthesis);
@@ -626,25 +653,23 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
   function setCountAndResize(n) {
     const clamped = Math.min(Math.max(1, n), 10);
     setCount(clamped);
-    setSelectedIds((prev) => {
+    setSlots((prev) => {
       const next = prev.slice(0, clamped);
-      while (next.length < clamped) next.push("");
+      while (next.length < clamped) next.push({ id: "", reversed: false });
       return next;
     });
   }
 
-  function setSlot(index, value) {
-    setSelectedIds((prev) => {
-      const next = [...prev];
-      next[index] = value;
-      return next;
-    });
+  function updateSlot(index, patch) {
+    setSlots((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   }
 
   async function onSubmit(e) {
     e.preventDefault();
     setError("");
-    const selectedCards = cards.filter((c) => selectedIds.includes(String(c.id)));
+    const selectedCards = slots
+      .map((s) => ({ card: cards.find((c) => String(c.id) === s.id), reversed: s.reversed }))
+      .filter((s) => s.card);
     if (selectedCards.length === 0) {
       setError("Elige al menos una carta.");
       return;
@@ -653,7 +678,7 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
       const updated = await updateReading(reading.id, {
         person: person || "Sin nombre",
         question,
-        cards: selectedCards.map((c) => c.name),
+        cards: selectedCards.map(cardLabel),
         synthesis,
         reading_date: date || null,
       });
@@ -665,40 +690,49 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85vh] w-full overflow-y-auto sm:max-w-lg md:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Editar lectura</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <div className="field">
-            <Label>Persona</Label>
-            <Input value={person} onChange={(e) => setPerson(e.target.value)} />
-          </div>
-          <div className="field">
-            <Label>Pregunta</Label>
-            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
-          </div>
-          <div className="field">
-            <Label>Fecha</Label>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
-          </div>
-          <div className="field">
-            <Label>Cantidad de cartas</Label>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
-                <Minus />
-              </Button>
-              <span className="w-6 text-center">{count}</span>
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
-                <Plus />
-              </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="field">
+              <Label>Persona</Label>
+              <Input value={person} onChange={(e) => setPerson(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Pregunta</Label>
+              <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Fecha</Label>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Cantidad de cartas</Label>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
+                  <Minus />
+                </Button>
+                <span className="w-6 text-center">{count}</span>
+                <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
+                  <Plus />
+                </Button>
+              </div>
             </div>
           </div>
           <div className="field">
             <Label>Cartas</Label>
-            <div className="flex flex-col gap-2">
-              {selectedIds.map((value, i) => (
-                <CardSlotSelect key={i} index={i} value={value} onChange={(v) => setSlot(i, v)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {slots.map((slot, i) => (
+                <CardSlotSelect
+                  key={i}
+                  index={i}
+                  value={slot.id}
+                  reversed={slot.reversed}
+                  onChange={(v) => updateSlot(i, { id: v })}
+                  onReversedChange={(r) => updateSlot(i, { reversed: r })}
+                />
               ))}
             </div>
           </div>

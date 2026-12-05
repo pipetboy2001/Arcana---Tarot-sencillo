@@ -23,9 +23,12 @@ export default async function SharedReadingPage({ params }) {
     );
   }
 
-  const cardDetails = reading.cards.map(
-    (name) => cards.find((c) => c.name === name) ?? { name, meaning: "" }
-  );
+  const cardDetails = reading.cards.map((raw) => {
+    const reversed = raw.endsWith(" (invertida)");
+    const name = reversed ? raw.slice(0, -" (invertida)".length) : raw;
+    const card = cards.find((c) => c.name === name) ?? { name, meaning: "" };
+    return { ...card, name, reversed };
+  });
   const displayDate = reading.reading_date ?? reading.created_at;
 
   return (
@@ -42,9 +45,18 @@ export default async function SharedReadingPage({ params }) {
       <div className="flex flex-wrap gap-4 my-6">
         {cardDetails.map((card) => (
           <Card key={card.name} className="w-56 overflow-hidden pt-0">
-            {card.image && <img src={card.image} alt={card.name} className="h-48 w-full object-cover" />}
+            {card.image && (
+              <img
+                src={card.image}
+                alt={card.name}
+                className={`h-48 w-full object-cover ${card.reversed ? "rotate-180" : ""}`}
+              />
+            )}
             <CardHeader>
-              <CardTitle className="text-primary">{card.name}</CardTitle>
+              <CardTitle className="text-primary">
+                {card.name}
+                {card.reversed && <span className="ml-2 text-sm font-normal text-muted-foreground">(invertida)</span>}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">{card.meaning}</p>
