@@ -16,6 +16,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { Checkbox } from "../components/ui/checkbox";
 import { SynthesisBlocks } from "../components/synthesis-blocks";
 import { LogoMark } from "../components/logo";
+import { CopyLinkButton } from "../components/copy-link-button";
 import {
   Select,
   SelectContent,
@@ -58,7 +59,6 @@ import {
 import {
   LogOut,
   ShieldUser,
-  Link2,
   Pencil,
   Wand2,
   Plus,
@@ -432,12 +432,6 @@ function Historial({ isAdmin }) {
       .catch(() => setError("No se pudo cargar el historial."));
   }, []);
 
-  function copyLink(id) {
-    const url = `${window.location.origin}/r/${id}`;
-    navigator.clipboard.writeText(url);
-    toast.success("Link copiado");
-  }
-
   function onReuse(r) {
     setEditing({ person: r.person, question: r.question || "", cards: r.cards, synthesis: "" });
   }
@@ -588,10 +582,10 @@ function Historial({ isAdmin }) {
               </div>
 
               <div className="flex gap-2 mt-4">
-                <Button variant="outline" size="sm" onClick={() => copyLink(r.id)}>
-                  <Link2 />
-                  Copiar link para compartir
-                </Button>
+                <CopyLinkButton
+                  url={`${window.location.origin}/r/${r.id}`}
+                  label="Copiar link para compartir"
+                />
                 {isAdmin && (
                   <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>
                     <Pencil />

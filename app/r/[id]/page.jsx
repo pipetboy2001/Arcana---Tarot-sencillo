@@ -4,19 +4,42 @@ import { splitSynthesis } from "../../../lib/synthesisDisplay";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
 import { SynthesisBlocks } from "../../../components/synthesis-blocks";
 import { LogoMark } from "../../../components/logo";
+import { CopyLinkButton } from "../../../components/copy-link-button";
 import { Quote } from "lucide-react";
 
 // Cada lectura es distinta y depende de la DB en tiempo real: nunca se
 // debe pre-renderizar como página estática.
 export const instant = false;
 
-export default async function SharedReadingPage({ params }) {
-  const { id } = await params;
+async function fetchReading(id) {
   const { rows } = await pool.query(
     "SELECT person, question, cards, synthesis, reading_date, created_at FROM readings WHERE id = $1",
     [id]
   );
-  const reading = rows[0];
+  return rows[0];
+}
+
+function shortDate(value) {
+  return new Date(value).toLocaleDateString("es", { day: "numeric", month: "short" });
+}
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const reading = await fetchReading(id);
+  if (!reading) return { title: "Lectura no encontrada" };
+
+  const title = `Lectura de tarot para ${reading.person} — ${shortDate(reading.reading_date ?? reading.created_at)}`;
+  const description = reading.question || `Tirada de ${reading.cards.length} cartas.`;
+  return {
+    title,
+    description,
+    openGraph: { title, description },
+  };
+}
+
+export default async function SharedReadingPage({ params }) {
+  const { id } = await params;
+  const reading = await fetchReading(id);
 
   if (!reading) {
     return (
@@ -37,7 +60,7 @@ export default async function SharedReadingPage({ params }) {
   const { breakdown, summary } = splitSynthesis(reading.synthesis);
 
   return (
-    <main className="app">
+    <main className="min-h-screen max-w-4xl mx-auto px-6 py-8">
       <h1 className="flex items-center gap-2 text-3xl font-semibold text-primary mb-2">
         <LogoMark className="size-7" />
         Tarot Backup
@@ -56,15 +79,17 @@ export default async function SharedReadingPage({ params }) {
       )}
 
       <div>
-        <div className="flex flex-wrap gap-4 my-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 my-6">
           {cardDetails.map((card, i) => (
-            <Card key={card.name} className="w-56 overflow-hidden pt-0">
+            <Card key={card.name} className="overflow-hidden pt-0">
               {card.image && (
-                <img
-                  src={card.image}
-                  alt={card.name}
-                  className={`h-48 w-full object-cover ${card.reversed ? "rotate-180" : ""}`}
-                />
+                <div className="aspect-[2/3] w-full bg-black/20">
+                  <img
+                    src={card.image}
+                    alt={card.name}
+                    className={`h-full w-full object-contain ${card.reversed ? "rotate-180" : ""}`}
+                  />
+                </div>
               )}
               <CardHeader>
                 <p className="text-xs text-muted-foreground">#{i + 1}</p>
@@ -107,6 +132,10 @@ export default async function SharedReadingPage({ params }) {
               </CardContent>
             </Card>
           )}
+        </div>
+
+        <div className="mt-8 flex justify-center">
+          <CopyLinkButton label="Copiar enlace" />
         </div>
       </div>
     </main>

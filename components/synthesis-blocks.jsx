@@ -9,10 +9,15 @@ export function SynthesisBlocks({ text, question }) {
     <div className="space-y-2">
       {blocks.map((block, i) => {
         if (block.type === "heading") {
+          const isSection = block.level === "section";
           return (
             <h4
               key={i}
-              className="flex items-center gap-2 pt-2 font-heading font-semibold text-ring first:pt-0"
+              className={
+                isSection
+                  ? "flex items-center gap-2 border-t border-border pt-4 mt-2 font-heading text-base font-semibold text-ring first:mt-0 first:border-t-0 first:pt-0"
+                  : "flex items-center gap-2 pt-2 font-heading text-sm font-medium text-ring/80 first:pt-0"
+              }
             >
               {block.icon && <span aria-hidden="true">{block.icon}</span>}
               {block.text}
