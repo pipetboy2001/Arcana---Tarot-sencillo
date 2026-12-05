@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { toast } from "sonner";
-import { drawCards, combineCards, runSelfChecks } from "../lib/reading";
+import { combineCards, runSelfChecks } from "../lib/reading";
 import { splitSynthesis } from "../lib/synthesisDisplay";
 import cards from "../data/cards";
 import { saveReading, fetchReadings, updateReading, deleteReading } from "../lib/historyStore";
@@ -12,6 +12,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
+import { Skeleton } from "../components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -60,23 +61,15 @@ import {
   Trash2,
 } from "lucide-react";
 
-const TABS = ["Nueva lectura", "Cargar anterior", "Tarot.Free (IA)", "Historial"];
+const TABS = ["Historial", "Tarot.Free (IA)"];
 
 export default function Home() {
   const { data: session } = useSession();
   const [tab, setTab] = useState(TABS[0]);
-  const [prefill, setPrefill] = useState(null);
-  const [prefillNonce, setPrefillNonce] = useState(0);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") runSelfChecks();
   }, []);
-
-  function reuseReading(r) {
-    setPrefill({ person: r.person, question: r.question || "" });
-    setPrefillNonce((n) => n + 1);
-    setTab("Nueva lectura");
-  }
 
   return (
     <div className="app">
@@ -109,105 +102,8 @@ export default function Home() {
         ))}
       </div>
 
-      {tab === "Nueva lectura" && <NuevaLectura key={prefillNonce} prefill={prefill} />}
-      {tab === "Cargar anterior" && <CargarAnterior />}
+      {tab === "Historial" && <Historial isAdmin={!!session?.user?.is_admin} />}
       {tab === "Tarot.Free (IA)" && <LecturaIA />}
-      {tab === "Historial" && (
-        <Historial isAdmin={!!session?.user?.is_admin} onReuse={reuseReading} />
-      )}
-    </div>
-  );
-}
-
-function NuevaLectura({ prefill }) {
-  const [person, setPerson] = useState(prefill?.person ?? "");
-  const [question, setQuestion] = useState(prefill?.question ?? "");
-  const [count, setCount] = useState(3);
-  const [reading, setReading] = useState(null);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
-
-  async function tirar() {
-    setError("");
-    setSaved(false);
-    const drawn = drawCards(count);
-    const synthesis = combineCards(drawn);
-    setReading({ cards: drawn, synthesis });
-    try {
-      await saveReading({
-        person: person || "Sin nombre",
-        question,
-        cards: drawn.map((c) => c.name),
-        synthesis,
-      });
-      setSaved(true);
-    } catch {
-      setError("La tirada salió pero no se pudo guardar en el historial.");
-    }
-  }
-
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardContent className="flex flex-wrap items-end gap-4 pt-6">
-          <div className="field">
-            <Label>Persona</Label>
-            <Input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
-          </div>
-          <div className="field">
-            <Label>Pregunta</Label>
-            <Input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="¿Qué quieres saber?" />
-          </div>
-          <div className="field">
-            <Label>Cantidad de cartas</Label>
-            <Input
-              type="number"
-              min={1}
-              max={10}
-              value={count}
-              onChange={(e) => setCount(Number(e.target.value))}
-              className="w-24"
-            />
-          </div>
-          <Button onClick={tirar}>
-            <Wand2 />
-            {reading ? "Nueva tirada" : "Tirar cartas"}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {error && <p className="text-destructive">{error}</p>}
-      {saved && (
-        <p className="flex items-center gap-1 text-accent">
-          <Check className="size-4" /> Guardado en el historial.
-        </p>
-      )}
-
-      {reading && (
-        <>
-          <div className="flex flex-wrap gap-4">
-            {reading.cards.map((card) => (
-              <Card key={card.id} className="w-56 overflow-hidden pt-0">
-                <img src={card.image} alt={card.name} className="h-48 w-full object-cover" />
-                <CardHeader>
-                  <CardTitle className="text-primary">{card.name}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">{card.meaning}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          <Card className="border-l-4 border-l-accent">
-            <CardHeader>
-              <CardTitle>Cómo se combinan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p>{reading.synthesis}</p>
-            </CardContent>
-          </Card>
-        </>
-      )}
     </div>
   );
 }
@@ -281,123 +177,6 @@ function emptySlots(n) {
 
 function cardLabel({ card, reversed }) {
   return `${card.name}${reversed ? " (invertida)" : ""}`;
-}
-
-function CargarAnterior() {
-  const [person, setPerson] = useState("");
-  const [question, setQuestion] = useState("");
-  const [date, setDate] = useState("");
-  const [count, setCount] = useState(3);
-  const [slots, setSlots] = useState(() => emptySlots(3));
-  const [result, setResult] = useState("");
-  const [status, setStatus] = useState("");
-
-  const selectedCards = slots
-    .map((s) => ({ card: cards.find((c) => String(c.id) === s.id), reversed: s.reversed }))
-    .filter((s) => s.card);
-
-  function setCountAndResize(n) {
-    const clamped = Math.min(Math.max(1, n), 10);
-    setCount(clamped);
-    setSlots((prev) => {
-      const next = prev.slice(0, clamped);
-      while (next.length < clamped) next.push({ id: "", reversed: false });
-      return next;
-    });
-  }
-
-  function updateSlot(index, patch) {
-    const next = slots.map((s, i) => (i === index ? { ...s, ...patch } : s));
-    setSlots(next);
-    const drawn = next.map((s) => cards.find((c) => String(c.id) === s.id)).filter(Boolean);
-    if (drawn.length > 0) setResult(combineCards(drawn));
-  }
-
-  async function guardar(e) {
-    e.preventDefault();
-    setStatus("");
-    if (selectedCards.length === 0) {
-      setStatus("Elige al menos una carta.");
-      return;
-    }
-    try {
-      await saveReading({
-        person: person || "Sin nombre",
-        question,
-        cards: selectedCards.map(cardLabel),
-        synthesis: result || combineCards(selectedCards.map((s) => s.card)),
-        reading_date: date || null,
-      });
-      setStatus("Lectura guardada.");
-      setPerson("");
-      setQuestion("");
-      setDate("");
-      setCount(3);
-      setSlots(emptySlots(3));
-      setResult("");
-    } catch {
-      setStatus("No se pudo guardar.");
-    }
-  }
-
-  return (
-    <Card className="max-w-3xl">
-      <CardContent className="pt-6">
-        <form onSubmit={guardar} className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="field">
-              <Label>Persona</Label>
-              <Input value={person} onChange={(e) => setPerson(e.target.value)} />
-            </div>
-            <div className="field">
-              <Label>Pregunta</Label>
-              <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
-            </div>
-            <div className="field">
-              <Label>Fecha de la lectura (opcional, si la sabes)</Label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div className="field">
-              <Label>Cantidad de cartas</Label>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
-                  <Minus />
-                </Button>
-                <span className="w-6 text-center">{count}</span>
-                <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
-                  <Plus />
-                </Button>
-              </div>
-            </div>
-          </div>
-          <div className="field">
-            <Label>Cartas que salieron</Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {slots.map((slot, i) => (
-                <CardSlotSelect
-                  key={i}
-                  index={i}
-                  value={slot.id}
-                  reversed={slot.reversed}
-                  onChange={(v) => updateSlot(i, { id: v })}
-                  onReversedChange={(r) => updateSlot(i, { reversed: r })}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <Label>Resultado</Label>
-            <Textarea rows={4} value={result} onChange={(e) => setResult(e.target.value)} />
-          </div>
-          <Button type="submit">
-            <Check />
-            Guardar lectura
-          </Button>
-          {status && <p className="text-sm text-muted-foreground">{status}</p>}
-        </form>
-      </CardContent>
-    </Card>
-  );
 }
 
 const TIER_LABELS = {
@@ -613,10 +392,39 @@ function CardLightbox({ entry, onClose }) {
   );
 }
 
-function Historial({ isAdmin, onReuse }) {
+function HistorialSkeleton() {
+  return (
+    <div className="space-y-4">
+      {[0, 1].map((i) => (
+        <Card key={i}>
+          <CardContent className="pt-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-20" />
+            </div>
+            <Skeleton className="h-6 w-2/3" />
+            <div className="flex gap-4">
+              <Skeleton className="h-40 w-28" />
+              <Skeleton className="h-40 w-28" />
+              <Skeleton className="h-40 w-28" />
+            </div>
+            <Skeleton className="h-16 w-full" />
+            <div className="flex gap-2">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-8 w-24" />
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function Historial({ isAdmin }) {
   const [readings, setReadings] = useState(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);
+  const [adding, setAdding] = useState(false);
   const [lightbox, setLightbox] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [personFilter, setPersonFilter] = useState("");
@@ -633,9 +441,17 @@ function Historial({ isAdmin, onReuse }) {
     toast.success("Link copiado");
   }
 
-  function onSaved(updated) {
-    setReadings((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+  function onReuse(r) {
+    setEditing({ person: r.person, question: r.question || "", cards: r.cards, synthesis: "" });
+  }
+
+  function onSaved(saved) {
+    setReadings((prev) => {
+      const exists = prev.some((r) => r.id === saved.id);
+      return exists ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev];
+    });
     setEditing(null);
+    setAdding(false);
   }
 
   async function confirmAndDelete() {
@@ -651,8 +467,7 @@ function Historial({ isAdmin, onReuse }) {
   }
 
   if (error) return <p className="text-destructive">{error}</p>;
-  if (!readings) return <p className="text-muted-foreground">Cargando...</p>;
-  if (readings.length === 0) return <p className="text-muted-foreground">Todavía no hay lecturas guardadas.</p>;
+  if (!readings) return <HistorialSkeleton />;
 
   const filtered = personFilter
     ? readings.filter((r) => r.person.toLowerCase().includes(personFilter.toLowerCase()))
@@ -660,13 +475,20 @@ function Historial({ isAdmin, onReuse }) {
 
   return (
     <div className="space-y-4">
-      <Input
-        value={personFilter}
-        onChange={(e) => setPersonFilter(e.target.value)}
-        placeholder="Filtrar por persona..."
-        className="max-w-xs"
-      />
-      {filtered.length === 0 && (
+      <div className="flex gap-2">
+        <Input
+          value={personFilter}
+          onChange={(e) => setPersonFilter(e.target.value)}
+          placeholder="Filtrar por persona..."
+          className="max-w-xs"
+        />
+        <Button onClick={() => setAdding(true)}>
+          <Plus />
+          Agregar lectura
+        </Button>
+      </div>
+      {readings.length === 0 && <p className="text-muted-foreground">Todavía no hay lecturas guardadas.</p>}
+      {readings.length > 0 && filtered.length === 0 && (
         <p className="text-muted-foreground">Ninguna lectura coincide con "{personFilter}".</p>
       )}
       {filtered.map((r) => {
@@ -779,8 +601,15 @@ function Historial({ isAdmin, onReuse }) {
         );
       })}
 
-      {editing && (
-        <EditReadingDialog reading={editing} onClose={() => setEditing(null)} onSaved={onSaved} />
+      {(editing || adding) && (
+        <ReadingFormDialog
+          reading={editing}
+          onClose={() => {
+            setEditing(null);
+            setAdding(false);
+          }}
+          onSaved={onSaved}
+        />
       )}
 
       <CardLightbox entry={lightbox} onClose={() => setLightbox(null)} />
@@ -805,13 +634,14 @@ function Historial({ isAdmin, onReuse }) {
   );
 }
 
-function EditReadingDialog({ reading, onClose, onSaved }) {
-  const [person, setPerson] = useState(reading.person);
-  const [question, setQuestion] = useState(reading.question || "");
+function ReadingFormDialog({ reading, onClose, onSaved }) {
+  const isNew = !reading?.id;
+  const [person, setPerson] = useState(reading?.person ?? "");
+  const [question, setQuestion] = useState(reading?.question ?? "");
   const [date, setDate] = useState(
-    reading.reading_date ? new Date(reading.reading_date).toISOString().slice(0, 10) : ""
+    reading?.reading_date ? new Date(reading.reading_date).toISOString().slice(0, 10) : ""
   );
-  const initialSlots = reading.cards
+  const initialSlots = (reading?.cards ?? [])
     .map((raw) => {
       const reversed = raw.endsWith(" (invertida)");
       const name = reversed ? raw.slice(0, -" (invertida)".length) : raw;
@@ -819,13 +649,13 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
       return card ? { id: String(card.id), reversed } : null;
     })
     .filter(Boolean);
-  const [count, setCount] = useState(Math.max(1, initialSlots.length));
+  const [count, setCount] = useState(Math.max(1, initialSlots.length || 3));
   const [slots, setSlots] = useState(() => {
     const next = [...initialSlots];
     while (next.length < count) next.push({ id: "", reversed: false });
     return next;
   });
-  const [synthesis, setSynthesis] = useState(reading.synthesis);
+  const [synthesis, setSynthesis] = useState(reading?.synthesis ?? "");
   const [error, setError] = useState("");
 
   function setCountAndResize(n) {
@@ -839,7 +669,10 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
   }
 
   function updateSlot(index, patch) {
-    setSlots((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+    const next = slots.map((s, i) => (i === index ? { ...s, ...patch } : s));
+    setSlots(next);
+    const drawn = next.map((s) => cards.find((c) => String(c.id) === s.id)).filter(Boolean);
+    if (drawn.length > 0) setSynthesis(combineCards(drawn));
   }
 
   async function onSubmit(e) {
@@ -852,17 +685,18 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
       setError("Elige al menos una carta.");
       return;
     }
+    const payload = {
+      person: person || "Sin nombre",
+      question,
+      cards: selectedCards.map(cardLabel),
+      synthesis,
+      reading_date: date || null,
+    };
     try {
-      const updated = await updateReading(reading.id, {
-        person: person || "Sin nombre",
-        question,
-        cards: selectedCards.map(cardLabel),
-        synthesis,
-        reading_date: date || null,
-      });
-      onSaved(updated);
+      const saved = isNew ? await saveReading(payload) : await updateReading(reading.id, payload);
+      onSaved(saved);
     } catch {
-      setError("No se pudo guardar el cambio.");
+      setError("No se pudo guardar.");
     }
   }
 
@@ -870,7 +704,7 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] w-full overflow-y-auto sm:max-w-lg md:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Editar lectura</DialogTitle>
+          <DialogTitle>{isNew ? "Agregar lectura" : "Editar lectura"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -925,7 +759,7 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
             </Button>
             <Button type="submit">
               <Check />
-              Guardar cambios
+              {isNew ? "Guardar lectura" : "Guardar cambios"}
             </Button>
           </DialogFooter>
         </form>
