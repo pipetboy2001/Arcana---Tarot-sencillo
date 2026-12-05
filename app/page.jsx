@@ -21,6 +21,15 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import {
+  Combobox,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxCollection,
+  ComboboxEmpty,
+} from "../components/ui/combobox";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -147,20 +156,26 @@ function CardSlotSelect({ index, value, reversed, onChange, onReversedChange }) 
               ))}
             </SelectContent>
           </Select>
-          <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className="flex-1 min-w-0">
-              <SelectValue placeholder={`Carta ${index + 1}`}>
-                {(v) => cards.find((c) => String(c.id) === v)?.name ?? `Carta ${index + 1}`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {options.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            items={options}
+            itemToStringLabel={(c) => c.name}
+            value={chosen ?? null}
+            onValueChange={(item) => onChange(item ? String(item.id) : "")}
+          >
+            <ComboboxInput placeholder={`Buscar carta ${index + 1}...`} className="flex-1 min-w-0" />
+            <ComboboxContent>
+              <ComboboxEmpty>Sin resultados</ComboboxEmpty>
+              <ComboboxList>
+                <ComboboxCollection>
+                  {(c) => (
+                    <ComboboxItem key={c.id} value={c}>
+                      {c.name}
+                    </ComboboxItem>
+                  )}
+                </ComboboxCollection>
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
         </div>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <input type="checkbox" checked={reversed} onChange={(e) => onReversedChange(e.target.checked)} />
@@ -472,16 +487,22 @@ function Historial({ isAdmin }) {
   const filtered = personFilter
     ? readings.filter((r) => r.person.toLowerCase().includes(personFilter.toLowerCase()))
     : readings;
+  const personOptions = [...new Set(readings.map((r) => r.person))].sort();
 
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        <Input
-          value={personFilter}
-          onChange={(e) => setPersonFilter(e.target.value)}
-          placeholder="Filtrar por persona..."
-          className="max-w-xs"
-        />
+        <Combobox items={personOptions} onInputValueChange={setPersonFilter}>
+          <ComboboxInput placeholder="Filtrar por persona..." className="max-w-xs" showClear />
+          <ComboboxContent>
+            <ComboboxEmpty>Sin coincidencias</ComboboxEmpty>
+            <ComboboxList>
+              <ComboboxCollection>
+                {(name) => <ComboboxItem key={name} value={name}>{name}</ComboboxItem>}
+              </ComboboxCollection>
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
         <Button onClick={() => setAdding(true)}>
           <Plus />
           Agregar lectura
