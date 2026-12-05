@@ -2,6 +2,7 @@ import pool from "../../../lib/db";
 import cards from "../../../data/cards";
 import { splitSynthesis } from "../../../lib/synthesisDisplay";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
+import { SynthesisBlocks } from "../../../components/synthesis-blocks";
 import { Quote } from "lucide-react";
 
 // Cada lectura es distinta y depende de la DB en tiempo real: nunca se
@@ -63,7 +64,7 @@ export default async function SharedReadingPage({ params }) {
               )}
               <CardHeader>
                 <p className="text-xs text-muted-foreground">#{i + 1}</p>
-                <CardTitle className="text-primary">
+                <CardTitle className="text-ring">
                   {card.name}
                   {card.reversed && (
                     <span className="ml-2 text-sm font-normal text-muted-foreground">(invertida)</span>
@@ -98,7 +99,7 @@ export default async function SharedReadingPage({ params }) {
                 <CardTitle>Interpretación</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="whitespace-pre-line">{summary}</p>
+                <SynthesisBlocks text={summary} question={reading.question} />
               </CardContent>
             </Card>
           )}

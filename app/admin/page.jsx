@@ -1,15 +1,28 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "../../components/ui/alert-dialog";
+import { Trash2 } from "lucide-react";
 
 export default function AdminPage() {
   const { data: session, status } = useSession();
   const [emails, setEmails] = useState([]);
   const [newEmail, setNewEmail] = useState("");
   const [error, setError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(null);
 
   useEffect(() => {
     if (session?.user?.is_admin) {
@@ -19,12 +32,29 @@ export default function AdminPage() {
     }
   }, [session]);
 
+  async function confirmAndRemove() {
+    const email = confirmRemove;
+    setConfirmRemove(null);
+    try {
+      const res = await fetch("/api/admin/allowed-emails", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) throw new Error();
+      setEmails((prev) => prev.filter((e) => e.email !== email));
+      toast.success("Correo quitado");
+    } catch {
+      toast.error("No se pudo quitar el correo");
+    }
+  }
+
   if (status === "loading") return <p className="app text-muted-foreground">Cargando...</p>;
   if (!session?.user?.is_admin) {
     return (
       <main className="app">
         <p>No tienes acceso a esta página.</p>
-        <a href="/" className="text-primary underline">
+        <a href="/" className="text-ring underline">
           Volver
         </a>
       </main>
@@ -75,14 +105,44 @@ export default function AdminPage() {
           </form>
           {error && <p className="text-destructive text-sm mb-2">{error}</p>}
           <ul className="space-y-1">
-            {emails.map((e) => (
-              <li key={e.email} className="text-sm text-muted-foreground">
-                {e.email}
-              </li>
-            ))}
+            {emails.map((e) => {
+              const isSelf = e.email === session.user.email.toLowerCase();
+              return (
+                <li key={e.email} className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                  {e.email}
+                  {!isSelf && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Quitar ${e.email}`}
+                      onClick={() => setConfirmRemove(e.email)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!confirmRemove} onOpenChange={(open) => !open && setConfirmRemove(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Quitar este correo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmRemove} ya no va a poder iniciar sesión.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={confirmAndRemove}>
+              Quitar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

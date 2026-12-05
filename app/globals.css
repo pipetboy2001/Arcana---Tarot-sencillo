@@ -64,6 +64,7 @@
    claro) para que la app siempre tenga esa aura. */
 :root,
 .dark {
+  color-scheme: dark;
   --background: #140b26;
   --foreground: #ece6fa;
   --card: #1e1338;
@@ -71,7 +72,7 @@
   --popover: #1e1338;
   --popover-foreground: #ece6fa;
   --primary: #8b5cf6;
-  --primary-foreground: #140b26;
+  --primary-foreground: #ffffff;
   --secondary: #2d1b4e;
   --secondary-foreground: #ece6fa;
   --muted: #2a1c45;

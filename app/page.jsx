@@ -13,6 +13,8 @@ import { Label } from "../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 import { Skeleton } from "../components/ui/skeleton";
+import { Checkbox } from "../components/ui/checkbox";
+import { SynthesisBlocks } from "../components/synthesis-blocks";
 import {
   Select,
   SelectContent,
@@ -178,7 +180,7 @@ function CardSlotSelect({ index, value, reversed, onChange, onReversedChange }) 
           </Combobox>
         </div>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <input type="checkbox" checked={reversed} onChange={(e) => onReversedChange(e.target.checked)} />
+          <Checkbox checked={reversed} onCheckedChange={onReversedChange} />
           Invertida
         </label>
       </div>
@@ -194,19 +196,12 @@ function cardLabel({ card, reversed }) {
   return `${card.name}${reversed ? " (invertida)" : ""}`;
 }
 
-const TIER_LABELS = {
-  basic: "Básica (gratis)",
-  deep: "Profunda (2 créditos)",
-  master: "Maestra (4 créditos)",
-};
-
 function LecturaIA() {
   const [spreads, setSpreads] = useState(null);
   const [spread, setSpread] = useState("");
   const [person, setPerson] = useState("");
   const [question, setQuestion] = useState("");
   const [interpret, setInterpret] = useState(true);
-  const [tier, setTier] = useState("basic");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -241,7 +236,7 @@ function LecturaIA() {
       const res = await fetch("/api/tarot/reading", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spread, question, interpret, tier }),
+        body: JSON.stringify({ spread, question, interpret, tier: "basic" }),
       });
       const data = await res.json();
       if (!data.ok) {
@@ -270,58 +265,45 @@ function LecturaIA() {
 
   return (
     <div className="space-y-6">
-      <Card className="max-w-xl">
+      <Card>
         <CardContent className="pt-6 flex flex-col gap-4">
-          <div className="field">
-            <Label>Persona</Label>
-            <Input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
-          </div>
-          <div className="field">
-            <Label>Pregunta</Label>
-            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
-          </div>
-          <div className="field">
-            <Label>Tirada</Label>
-            <Select value={spread} onValueChange={setSpread}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Elige una tirada">
-                  {(value) => spreads?.find((s) => s.slug === value)?.name ?? value}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {spreads?.map((s) => (
-                  <SelectItem key={s.slug} value={s.slug}>
-                    {s.name} ({s.card_count} {s.card_count === 1 ? "carta" : "cartas"})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={interpret} onChange={(e) => setInterpret(e.target.checked)} />
-            Generar interpretación con IA
-          </label>
-          {interpret && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="field">
-              <Label>Nivel de interpretación</Label>
-              <Select value={tier} onValueChange={setTier}>
+              <Label>Persona</Label>
+              <Input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
+            </div>
+            <div className="field">
+              <Label>Pregunta</Label>
+              <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+            </div>
+            <div className="field">
+              <Label>Tirada</Label>
+              <Select value={spread} onValueChange={setSpread}>
                 <SelectTrigger className="w-full">
-                  <SelectValue>{(value) => TIER_LABELS[value] ?? value}</SelectValue>
+                  <SelectValue placeholder="Elige una tirada">
+                    {(value) => spreads?.find((s) => s.slug === value)?.name ?? value}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(TIER_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
+                  {spreads?.map((s) => (
+                    <SelectItem key={s.slug} value={s.slug}>
+                      {s.name} ({s.card_count} {s.card_count === 1 ? "carta" : "cartas"})
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-          )}
-          <Button onClick={tirar} disabled={loading || !spread}>
-            {loading ? <Loader2 className="animate-spin" /> : <Wand2 />}
-            {loading ? "Consultando Tarot.Free..." : "Hacer tirada"}
-          </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={interpret} onCheckedChange={setInterpret} />
+              Generar interpretación con IA (nivel básico, gratis)
+            </label>
+            <Button onClick={tirar} disabled={loading || !spread}>
+              {loading ? <Loader2 className="animate-spin" /> : <Wand2 />}
+              {loading ? "Consultando Tarot.Free..." : "Hacer tirada"}
+            </Button>
+          </div>
           {error && <p className="text-destructive text-sm">{error}</p>}
           {saved && <p className="text-accent text-sm">✦ Guardado en el historial.</p>}
         </CardContent>
@@ -329,16 +311,16 @@ function LecturaIA() {
 
       {result && (
         <>
-          <div className="flex flex-wrap gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {result.cards.map((slot) => (
-              <Card key={slot.position} className="w-56 overflow-hidden pt-0">
+              <Card key={slot.position} className="overflow-hidden pt-0">
                 <img
                   src={`https://tarot.free${slot.card.image}`}
                   alt={slot.card.name}
                   className={`h-48 w-full object-cover ${slot.reversed ? "rotate-180" : ""}`}
                 />
                 <CardHeader>
-                  <CardTitle className="text-primary text-base">{positionName(slot.position)}</CardTitle>
+                  <CardTitle className="text-ring text-base">{positionName(slot.position)}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="font-medium">
@@ -358,7 +340,7 @@ function LecturaIA() {
                 <CardTitle>Interpretación de IA</CardTitle>
               </CardHeader>
               <CardContent>
-                <p>{result.interpretation}</p>
+                <SynthesisBlocks text={result.interpretation} question={question} />
               </CardContent>
             </Card>
           )}
@@ -600,7 +582,7 @@ function Historial({ isAdmin }) {
                 )}
                 {summary && (
                   <div className="border-l-4 border-l-accent bg-muted/30 rounded-r-md p-3">
-                    <p className="whitespace-pre-line">{summary}</p>
+                    <SynthesisBlocks text={summary} question={r.question} />
                   </div>
                 )}
               </div>
