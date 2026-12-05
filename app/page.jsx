@@ -11,6 +11,13 @@ import { Label } from "../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -18,7 +25,7 @@ import {
   DialogFooter,
 } from "../components/ui/dialog";
 
-const TABS = ["Nueva lectura", "Cargar anterior", "Historial"];
+const TABS = ["Nueva lectura", "Cargar anterior", "Tarot.Free (IA)", "Historial"];
 
 export default function Home() {
   const { data: session } = useSession();
@@ -56,6 +63,7 @@ export default function Home() {
 
       {tab === "Nueva lectura" && <NuevaLectura />}
       {tab === "Cargar anterior" && <CargarAnterior />}
+      {tab === "Tarot.Free (IA)" && <LecturaIA />}
       {tab === "Historial" && <Historial isAdmin={!!session?.user?.is_admin} />}
     </div>
   );
@@ -230,6 +238,177 @@ function CargarAnterior() {
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+const TIER_LABELS = {
+  basic: "Básica (gratis)",
+  deep: "Profunda (2 créditos)",
+  master: "Maestra (4 créditos)",
+};
+
+function LecturaIA() {
+  const [spreads, setSpreads] = useState(null);
+  const [spread, setSpread] = useState("");
+  const [person, setPerson] = useState("");
+  const [question, setQuestion] = useState("");
+  const [interpret, setInterpret] = useState(true);
+  const [tier, setTier] = useState("basic");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/tarot/spreads")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.ok) {
+          setSpreads(data.spreads);
+          setSpread(data.spreads[0]?.slug || "");
+        } else {
+          setError(data.error || "No se pudo cargar la lista de tiradas.");
+        }
+      })
+      .catch(() => setError("No se pudo conectar con Tarot.Free."));
+  }, []);
+
+  const currentSpread = spreads?.find((s) => s.slug === spread);
+
+  function positionName(n) {
+    return currentSpread?.positions.find((p) => p.n === n)?.name || `Posición ${n}`;
+  }
+
+  async function tirar() {
+    setLoading(true);
+    setError("");
+    setResult(null);
+    setSaved(false);
+    try {
+      const res = await fetch("/api/tarot/reading", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ spread, question, interpret, tier }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setError(data.error === "insufficient_credits"
+          ? "No tienes créditos suficientes en Tarot.Free para este nivel."
+          : data.error || "No se pudo generar la lectura.");
+        return;
+      }
+      setResult(data);
+      const cardNames = data.cards.map(
+        (slot) => `${slot.card.name}${slot.reversed ? " (invertida)" : ""}`
+      );
+      await saveReading({
+        person: person || "Sin nombre",
+        question,
+        cards: cardNames,
+        synthesis: data.interpretation || `Tirada ${currentSpread?.name || spread} vía Tarot.Free.`,
+      });
+      setSaved(true);
+    } catch {
+      setError("No se pudo conectar con Tarot.Free.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card className="max-w-xl">
+        <CardContent className="pt-6 flex flex-col gap-4">
+          <div className="field">
+            <Label>Persona</Label>
+            <Input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
+          </div>
+          <div className="field">
+            <Label>Pregunta</Label>
+            <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
+          </div>
+          <div className="field">
+            <Label>Tirada</Label>
+            <Select value={spread} onValueChange={setSpread}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Elige una tirada">
+                  {(value) => spreads?.find((s) => s.slug === value)?.name ?? value}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {spreads?.map((s) => (
+                  <SelectItem key={s.slug} value={s.slug}>
+                    {s.name} ({s.card_count} {s.card_count === 1 ? "carta" : "cartas"})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={interpret} onChange={(e) => setInterpret(e.target.checked)} />
+            Generar interpretación con IA
+          </label>
+          {interpret && (
+            <div className="field">
+              <Label>Nivel de interpretación</Label>
+              <Select value={tier} onValueChange={setTier}>
+                <SelectTrigger className="w-full">
+                  <SelectValue>{(value) => TIER_LABELS[value] ?? value}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(TIER_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <Button onClick={tirar} disabled={loading || !spread}>
+            {loading ? "Consultando Tarot.Free..." : "Hacer tirada"}
+          </Button>
+          {error && <p className="text-destructive text-sm">{error}</p>}
+          {saved && <p className="text-accent text-sm">✦ Guardado en el historial.</p>}
+        </CardContent>
+      </Card>
+
+      {result && (
+        <>
+          <div className="flex flex-wrap gap-4">
+            {result.cards.map((slot) => (
+              <Card key={slot.position} className="w-56">
+                <CardHeader>
+                  <CardTitle className="text-primary text-base">{positionName(slot.position)}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="font-medium">
+                    {slot.card.name}
+                    {slot.reversed && <Badge variant="secondary" className="ml-2">invertida</Badge>}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {(slot.reversed ? slot.card.keywords_reversed : slot.card.keywords_upright)?.join(", ")}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          {result.interpretation && (
+            <Card className="border-l-4 border-l-accent">
+              <CardHeader>
+                <CardTitle>Interpretación de IA</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>{result.interpretation}</p>
+              </CardContent>
+            </Card>
+          )}
+          {typeof result.credits === "number" && (
+            <p className="text-xs text-muted-foreground">Créditos Tarot.Free restantes: {result.credits}</p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
