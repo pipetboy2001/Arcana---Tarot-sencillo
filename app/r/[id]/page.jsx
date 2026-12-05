@@ -79,7 +79,7 @@ export default async function SharedReadingPage({ params }) {
       )}
 
       <div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 my-6">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 my-6">
           {cardDetails.map((card, i) => (
             <Card key={card.name} className="overflow-hidden pt-0">
               {card.image && (
