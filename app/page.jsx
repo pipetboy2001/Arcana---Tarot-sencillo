@@ -179,8 +179,20 @@ function NuevaLectura() {
   );
 }
 
+const CARD_CATEGORIES = [
+  { label: "Todas", filter: () => true },
+  { label: "Arcanos Mayores", filter: (c) => c.id < 22 },
+  { label: "Bastos", filter: (c) => c.name.endsWith(" de Bastos") },
+  { label: "Copas", filter: (c) => c.name.endsWith(" de Copas") },
+  { label: "Espadas", filter: (c) => c.name.endsWith(" de Espadas") },
+  { label: "Oros", filter: (c) => c.name.endsWith(" de Oros") },
+];
+
 function CardSlotSelect({ index, value, onChange }) {
+  const [category, setCategory] = useState("Todas");
   const chosen = cards.find((c) => String(c.id) === value);
+  const options = cards.filter(CARD_CATEGORIES.find((c) => c.label === category).filter);
+
   return (
     <div className="flex items-center gap-3">
       {chosen ? (
@@ -188,20 +200,34 @@ function CardSlotSelect({ index, value, onChange }) {
       ) : (
         <div className="h-16 w-12 rounded border border-dashed border-border" />
       )}
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={`Carta ${index + 1}`}>
-            {(v) => cards.find((c) => String(c.id) === v)?.name ?? `Carta ${index + 1}`}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {cards.map((c) => (
-            <SelectItem key={c.id} value={String(c.id)}>
-              {c.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <div className="flex-1 flex flex-col gap-1.5">
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger className="w-full" size="sm">
+            <SelectValue>{(v) => v}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {CARD_CATEGORIES.map((c) => (
+              <SelectItem key={c.label} value={c.label}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder={`Carta ${index + 1}`}>
+              {(v) => cards.find((c) => String(c.id) === v)?.name ?? `Carta ${index + 1}`}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((c) => (
+              <SelectItem key={c.id} value={String(c.id)}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
 }
@@ -584,17 +610,35 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
   const [date, setDate] = useState(
     reading.reading_date ? new Date(reading.reading_date).toISOString().slice(0, 10) : ""
   );
-  const [selectedIds, setSelectedIds] = useState(
-    reading.cards
-      .map((name) => cards.find((c) => c.name === name)?.id)
-      .filter((id) => id !== undefined)
-      .map(String)
-  );
+  const initialIds = reading.cards
+    .map((name) => cards.find((c) => c.name === name)?.id)
+    .filter((id) => id !== undefined)
+    .map(String);
+  const [count, setCount] = useState(Math.max(1, initialIds.length));
+  const [selectedIds, setSelectedIds] = useState(() => {
+    const next = [...initialIds];
+    while (next.length < count) next.push("");
+    return next;
+  });
   const [synthesis, setSynthesis] = useState(reading.synthesis);
   const [error, setError] = useState("");
 
-  function onSelectCards(e) {
-    setSelectedIds(Array.from(e.target.selectedOptions).map((o) => o.value));
+  function setCountAndResize(n) {
+    const clamped = Math.min(Math.max(1, n), 10);
+    setCount(clamped);
+    setSelectedIds((prev) => {
+      const next = prev.slice(0, clamped);
+      while (next.length < clamped) next.push("");
+      return next;
+    });
+  }
+
+  function setSlot(index, value) {
+    setSelectedIds((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
   }
 
   async function onSubmit(e) {
@@ -639,20 +683,24 @@ function EditReadingDialog({ reading, onClose, onSaved }) {
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
           </div>
           <div className="field">
+            <Label>Cantidad de cartas</Label>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count - 1)}>
+                <Minus />
+              </Button>
+              <span className="w-6 text-center">{count}</span>
+              <Button type="button" variant="outline" size="icon-sm" onClick={() => setCountAndResize(count + 1)}>
+                <Plus />
+              </Button>
+            </div>
+          </div>
+          <div className="field">
             <Label>Cartas</Label>
-            <select
-              multiple
-              size={8}
-              value={selectedIds}
-              onChange={onSelectCards}
-              className="w-full rounded-md border border-input bg-input/30 p-2 text-sm"
-            >
-              {cards.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
+            <div className="flex flex-col gap-2">
+              {selectedIds.map((value, i) => (
+                <CardSlotSelect key={i} index={i} value={value} onChange={(v) => setSlot(i, v)} />
               ))}
-            </select>
+            </div>
           </div>
           <div className="field">
             <Label>Resultado</Label>
