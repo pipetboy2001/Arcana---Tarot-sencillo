@@ -1,6 +1,16 @@
 import { auth } from "../../../../auth";
 import pool from "../../../../lib/db";
 
+export async function DELETE(request, { params }) {
+  const session = await auth();
+  if (!session?.user?.is_admin) return Response.json({ error: "No autorizado" }, { status: 403 });
+
+  const { id } = await params;
+  const { rowCount } = await pool.query("DELETE FROM readings WHERE id = $1", [id]);
+  if (rowCount === 0) return Response.json({ error: "No encontrada" }, { status: 404 });
+  return Response.json({ ok: true });
+}
+
 export async function PATCH(request, { params }) {
   const session = await auth();
   if (!session?.user?.is_admin) return Response.json({ error: "No autorizado" }, { status: 403 });

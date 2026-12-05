@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
+import { toast } from "sonner";
 import { drawCards, combineCards, runSelfChecks } from "../lib/reading";
+import { splitSynthesis } from "../lib/synthesisDisplay";
 import cards from "../data/cards";
-import { saveReading, fetchReadings, updateReading } from "../lib/historyStore";
+import { saveReading, fetchReadings, updateReading, deleteReading } from "../lib/historyStore";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
@@ -25,6 +27,22 @@ import {
   DialogFooter,
 } from "../components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "../components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
+import {
   Sparkles,
   LogOut,
   ShieldUser,
@@ -35,6 +53,11 @@ import {
   Minus,
   Loader2,
   Check,
+  Quote,
+  RotateCcw,
+  RefreshCw,
+  MoreHorizontal,
+  Trash2,
 } from "lucide-react";
 
 const TABS = ["Nueva lectura", "Cargar anterior", "Tarot.Free (IA)", "Historial"];
@@ -42,10 +65,18 @@ const TABS = ["Nueva lectura", "Cargar anterior", "Tarot.Free (IA)", "Historial"
 export default function Home() {
   const { data: session } = useSession();
   const [tab, setTab] = useState(TABS[0]);
+  const [prefill, setPrefill] = useState(null);
+  const [prefillNonce, setPrefillNonce] = useState(0);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") runSelfChecks();
   }, []);
+
+  function reuseReading(r) {
+    setPrefill({ person: r.person, question: r.question || "" });
+    setPrefillNonce((n) => n + 1);
+    setTab("Nueva lectura");
+  }
 
   return (
     <div className="app">
@@ -78,17 +109,19 @@ export default function Home() {
         ))}
       </div>
 
-      {tab === "Nueva lectura" && <NuevaLectura />}
+      {tab === "Nueva lectura" && <NuevaLectura key={prefillNonce} prefill={prefill} />}
       {tab === "Cargar anterior" && <CargarAnterior />}
       {tab === "Tarot.Free (IA)" && <LecturaIA />}
-      {tab === "Historial" && <Historial isAdmin={!!session?.user?.is_admin} />}
+      {tab === "Historial" && (
+        <Historial isAdmin={!!session?.user?.is_admin} onReuse={reuseReading} />
+      )}
     </div>
   );
 }
 
-function NuevaLectura() {
-  const [person, setPerson] = useState("");
-  const [question, setQuestion] = useState("");
+function NuevaLectura({ prefill }) {
+  const [person, setPerson] = useState(prefill?.person ?? "");
+  const [question, setQuestion] = useState(prefill?.question ?? "");
   const [count, setCount] = useState(3);
   const [reading, setReading] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -544,11 +577,44 @@ function LecturaIA() {
   );
 }
 
-function Historial({ isAdmin }) {
+function parseCardName(raw) {
+  const reversed = raw.endsWith(" (invertida)");
+  const name = reversed ? raw.slice(0, -" (invertida)".length) : raw;
+  return { name, reversed, card: cards.find((c) => c.name === name) };
+}
+
+function CardLightbox({ entry, onClose }) {
+  if (!entry) return null;
+  const { card, name, reversed } = entry;
+  const keywords = reversed ? null : card?.keywords;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {name}
+            {reversed && <Badge variant="secondary">invertida</Badge>}
+          </DialogTitle>
+        </DialogHeader>
+        {card?.image && (
+          <img
+            src={card.image}
+            alt={name}
+            className={`w-full rounded-lg object-cover ${reversed ? "rotate-180" : ""}`}
+          />
+        )}
+        {keywords && <p className="text-sm text-muted-foreground">{keywords.join(" · ")}</p>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Historial({ isAdmin, onReuse }) {
   const [readings, setReadings] = useState(null);
   const [error, setError] = useState("");
-  const [copiedId, setCopiedId] = useState("");
   const [editing, setEditing] = useState(null);
+  const [lightbox, setLightbox] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   useEffect(() => {
     fetchReadings()
@@ -559,13 +625,24 @@ function Historial({ isAdmin }) {
   function copyLink(id) {
     const url = `${window.location.origin}/r/${id}`;
     navigator.clipboard.writeText(url);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(""), 2000);
+    toast.success("Link copiado");
   }
 
   function onSaved(updated) {
     setReadings((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     setEditing(null);
+  }
+
+  async function confirmAndDelete() {
+    const id = confirmDelete;
+    setConfirmDelete(null);
+    try {
+      await deleteReading(id);
+      setReadings((prev) => prev.filter((r) => r.id !== id));
+      toast.success("Lectura eliminada");
+    } catch {
+      toast.error("No se pudo eliminar la lectura");
+    }
   }
 
   if (error) return <p className="text-destructive">{error}</p>;
@@ -574,55 +651,138 @@ function Historial({ isAdmin }) {
 
   return (
     <div className="space-y-4">
-      {readings.map((r) => (
-        <Card key={r.id}>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-2 mb-2">
-              <strong>{r.person}</strong>
-              <Badge variant="secondary">
-                {r.reading_date
-                  ? new Date(r.reading_date).toLocaleDateString()
-                  : new Date(r.created_at).toLocaleDateString()}
-              </Badge>
-            </div>
-            {r.question && <p className="text-sm text-muted-foreground mb-1">Pregunta: {r.question}</p>}
-            <div className="flex flex-wrap gap-2 mb-2">
-              {r.cards.map((name) => {
-                const known = cards.find((c) => name.startsWith(c.name));
-                return known ? (
-                  <img
-                    key={name}
-                    src={known.image}
-                    alt={name}
-                    title={name}
-                    className={`h-20 w-14 rounded object-cover border border-border ${
-                      name.includes("invertida") ? "rotate-180" : ""
-                    }`}
+      {readings.map((r) => {
+        const { breakdown, summary } = splitSynthesis(r.synthesis);
+        const displayDate = r.reading_date
+          ? new Date(r.reading_date).toLocaleDateString()
+          : new Date(r.created_at).toLocaleDateString();
+
+        return (
+          <Card key={r.id}>
+            <CardContent className="pt-6">
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <strong>{r.person}</strong>
+                  <Badge variant="secondary">{displayDate}</Badge>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button variant="ghost" size="icon-sm">
+                        <MoreHorizontal />
+                      </Button>
+                    }
                   />
-                ) : null;
-              })}
-            </div>
-            <p className="text-sm mb-1">Cartas: {r.cards.join(", ")}</p>
-            <p className="mb-3">{r.synthesis}</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => copyLink(r.id)}>
-                <Link2 />
-                {copiedId === r.id ? "¡Copiado!" : "Copiar link para compartir"}
-              </Button>
-              {isAdmin && (
-                <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>
-                  <Pencil />
-                  Editar
-                </Button>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onReuse(r)}>
+                      <RefreshCw />
+                      Re-tirar
+                    </DropdownMenuItem>
+                    {isAdmin && (
+                      <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(r.id)}>
+                        <Trash2 />
+                        Eliminar
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              {r.question && (
+                <blockquote className="flex items-start gap-2 border-l-2 border-primary/50 pl-3 mb-4 text-lg italic">
+                  <Quote className="size-4 shrink-0 mt-1.5 text-primary/60" aria-hidden="true" />
+                  {r.question}
+                </blockquote>
               )}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+
+              <div className="flex flex-wrap gap-4 mb-4">
+                {r.cards.map((raw, i) => {
+                  const entry = parseCardName(raw);
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={!entry.card}
+                      onClick={() => entry.card && setLightbox(entry)}
+                      className="flex flex-col items-center gap-1 text-center disabled:cursor-default"
+                    >
+                      {entry.card ? (
+                        <img
+                          src={entry.card.image}
+                          alt={entry.name}
+                          className={`h-40 w-28 rounded object-cover border border-border transition-transform hover:-translate-y-1 hover:shadow-lg ${
+                            entry.reversed ? "rotate-180" : ""
+                          }`}
+                        />
+                      ) : (
+                        <div className="h-40 w-28 rounded border border-dashed border-border" />
+                      )}
+                      <span className="text-xs text-muted-foreground">#{i + 1}</span>
+                      <span className="flex items-center gap-1 text-xs font-medium">
+                        {entry.name}
+                        {entry.reversed && <RotateCcw className="size-3 text-accent" aria-hidden="true" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="max-w-3xl space-y-3">
+                {breakdown.length > 0 && (
+                  <div className="space-y-1">
+                    {breakdown.map((line, i) => (
+                      <p key={i} className="text-sm text-muted-foreground">
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {summary && (
+                  <div className="border-l-4 border-l-accent bg-muted/30 rounded-r-md p-3">
+                    <p>{summary}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-2 mt-4">
+                <Button variant="outline" size="sm" onClick={() => copyLink(r.id)}>
+                  <Link2 />
+                  Copiar link para compartir
+                </Button>
+                {isAdmin && (
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>
+                    <Pencil />
+                    Editar
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
 
       {editing && (
         <EditReadingDialog reading={editing} onClose={() => setEditing(null)} onSaved={onSaved} />
       )}
+
+      <CardLightbox entry={lightbox} onClose={() => setLightbox(null)} />
+
+      <AlertDialog open={!!confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar esta lectura?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. El link para compartir dejará de funcionar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={confirmAndDelete}>
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

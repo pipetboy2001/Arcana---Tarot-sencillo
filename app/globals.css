@@ -49,7 +49,7 @@
 }
 
 .app {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 2rem 1.5rem;
 }
@@ -104,7 +104,12 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-image: radial-gradient(circle at 50% 0%, #2a1c45 0%, #140b26 60%);
+    background-image:
+      linear-gradient(rgba(20, 11, 38, 0.6), rgba(20, 11, 38, 0.6)),
+      url("/background.svg");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
     background-attachment: fixed;
     min-height: 100vh;
   }

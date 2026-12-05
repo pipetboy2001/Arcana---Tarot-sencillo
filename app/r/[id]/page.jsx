@@ -1,6 +1,8 @@
 import pool from "../../../lib/db";
 import cards from "../../../data/cards";
+import { splitSynthesis } from "../../../lib/synthesisDisplay";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
+import { Quote } from "lucide-react";
 
 // Cada lectura es distinta y depende de la DB en tiempo real: nunca se
 // debe pre-renderizar como página estática.
@@ -30,20 +32,26 @@ export default async function SharedReadingPage({ params }) {
     return { ...card, name, reversed };
   });
   const displayDate = reading.reading_date ?? reading.created_at;
+  const { breakdown, summary } = splitSynthesis(reading.synthesis);
 
   return (
     <main className="app">
       <h1 className="text-3xl font-semibold text-primary mb-2">✦ Lectura de Tarot</h1>
-      <p className="mb-1">
+      <p className="mb-4">
         <strong>{reading.person}</strong>{" "}
         <span className="text-muted-foreground">
           {new Date(displayDate).toLocaleDateString("es", { dateStyle: "long" })}
         </span>
       </p>
-      {reading.question && <p className="text-muted-foreground mb-4">Pregunta: {reading.question}</p>}
+      {reading.question && (
+        <blockquote className="flex items-start gap-2 border-l-2 border-primary/50 pl-3 mb-6 text-lg italic">
+          <Quote className="size-4 shrink-0 mt-1.5 text-primary/60" aria-hidden="true" />
+          {reading.question}
+        </blockquote>
+      )}
 
       <div className="flex flex-wrap gap-4 my-6">
-        {cardDetails.map((card) => (
+        {cardDetails.map((card, i) => (
           <Card key={card.name} className="w-56 overflow-hidden pt-0">
             {card.image && (
               <img
@@ -53,6 +61,7 @@ export default async function SharedReadingPage({ params }) {
               />
             )}
             <CardHeader>
+              <p className="text-xs text-muted-foreground">#{i + 1}</p>
               <CardTitle className="text-primary">
                 {card.name}
                 {card.reversed && <span className="ml-2 text-sm font-normal text-muted-foreground">(invertida)</span>}
@@ -65,14 +74,27 @@ export default async function SharedReadingPage({ params }) {
         ))}
       </div>
 
-      <Card className="border-l-4 border-l-accent">
-        <CardHeader>
-          <CardTitle>Interpretación</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>{reading.synthesis}</p>
-        </CardContent>
-      </Card>
+      <div className="max-w-3xl space-y-3">
+        {breakdown.length > 0 && (
+          <div className="space-y-1">
+            {breakdown.map((line, i) => (
+              <p key={i} className="text-sm text-muted-foreground">
+                {line}
+              </p>
+            ))}
+          </div>
+        )}
+        {summary && (
+          <Card className="border-l-4 border-l-accent">
+            <CardHeader>
+              <CardTitle>Interpretación</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>{summary}</p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </main>
   );
 }
